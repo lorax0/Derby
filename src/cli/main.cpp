@@ -1,0 +1,137 @@
+#include <chrono>
+#include <cstdint>
+#include <exception>
+#include <format>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <print>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "derby/city.hpp"
+#include "derby/population.hpp"
+#include "options.hpp"
+
+namespace {
+
+using namespace derby;
+
+std::string percent(double share) {
+    return std::format("{:.1f}%", 100.0 * share);
+}
+
+std::string readFile(const std::string& path) {
+    const std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error(std::format("cannot open {}", path));
+    }
+    std::ostringstream text;
+    text << in.rdbuf();
+    return std::move(text).str();
+}
+
+City makeCity(const cli::Options& options, std::uint64_t seed) {
+    if (!options.load) {
+        return City::random(options.params, options.fans, options.legiaShare, seed);
+    }
+    auto fans = parsePopulation(readFile(*options.load), options.params.size);
+    if (!fans) {
+        throw std::runtime_error(
+            std::format("{}:{}: {}", *options.load, fans.error().line, fans.error().message));
+    }
+    return {options.params, std::move(*fans), seed};
+}
+
+void printHeader(const City& city, std::uint64_t seed) {
+    std::size_t legia = 0;
+    for (const Fan& fan : city.fans()) {
+        legia += fan.club == Club::Legia ? 1 : 0;
+    }
+    const Params& p = city.params();
+    std::println("Derby: {} fans ({} Legia, {} Polonia) on a {} x {} map, seed {}",
+                 city.fans().size(), legia, city.fans().size() - legia, p.size, p.size, seed);
+    std::println("radius {}, step {}, tolerance {}, {} neighbourhood\n", p.radius, p.step,
+                 percent(p.tolerance), name(p.metric));
+    std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", "year", "unhappy", "moved", "segregation",
+                 "alone");
+}
+
+int run(const cli::Options& options) {
+    const std::uint64_t seed = options.seed.value_or(
+        static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count()));
+    City city = makeCity(options, seed);
+
+    if (!options.quiet) {
+        printHeader(city, seed);
+    }
+    std::optional<double> startSegregation;
+    std::optional<std::size_t> moved;
+    Stats stats;
+    while (true) {
+        stats = city.stats();
+        startSegregation = startSegregation.value_or(stats.segregation);
+        if (!options.quiet) {
+            const double unhappy = stats.fans == 0 ? 0.0
+                                                   : static_cast<double>(stats.unhappy) /
+                                                         static_cast<double>(stats.fans);
+            std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", city.year(), percent(unhappy),
+                         moved ? std::to_string(*moved) : "-", percent(stats.segregation),
+                         stats.alone);
+        }
+        if (stats.unhappy == 0 || city.year() >= options.years) {
+            break;
+        }
+        moved = city.step();
+    }
+
+    if (!options.quiet) {
+        std::println();
+    }
+    if (stats.unhappy == 0) {
+        std::println("Year {}: everybody is happy, nobody moves any more.", city.year());
+    } else {
+        std::println("Year {}: {} of {} fans still want to move.", city.year(), stats.unhappy,
+                     stats.fans);
+    }
+    std::println("Segregation: {} at the start, {} now.", percent(*startSegregation),
+                 percent(stats.segregation));
+
+    if (options.save) {
+        std::ofstream out(*options.save, std::ios::binary);
+        out << "# derby population, year " << city.year() << ", seed " << seed << '\n'
+            << formatPopulation(city.fans());
+        if (!out) {
+            throw std::runtime_error(std::format("cannot write {}", *options.save));
+        }
+    }
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) try {
+    const std::vector<std::string_view> args(argv + 1, argv + argc);
+    const auto options = derby::cli::parseOptions(args);
+    if (!options) {
+        std::println(std::cerr, "derby: {}\nTry derby --help.", options.error());
+        return 2;
+    }
+    if (options->help) {
+        std::print("{}", derby::cli::kUsage);
+        return 0;
+    }
+    if (options->version) {
+        std::println("derby {}", DERBY_VERSION);
+        return 0;
+    }
+    return run(*options);
+} catch (const std::exception& error) {
+    std::cerr << "derby: " << error.what() << '\n';
+    return 1;
+} catch (...) {
+    std::cerr << "derby: unexpected error\n";
+    return 1;
+}

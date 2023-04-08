@@ -1,0 +1,147 @@
+#include "options.hpp"
+
+#include <charconv>
+#include <format>
+#include <limits>
+#include <system_error>
+#include <type_traits>
+
+namespace derby::cli {
+
+const std::string_view kUsage = R"(Usage: derby [options]
+
+Schelling's segregation model in Warsaw: Legia and Polonia fans move around the city until
+enough of their neighbours support the same club.
+
+City:
+  --fans N         number of fans in a random city (default 2000)
+  --legia SHARE    share of Legia fans, 0 to 1 (default 0.5)
+  --load FILE      read the fans from FILE instead, one "x y club" per line
+  --size S         side of the square map; it wraps around at the edges (default 100)
+  --seed N         random seed (default: picked from the clock and printed)
+
+Model:
+  --radius R       how far a fan looks around (default 5)
+  --step D         how far an unhappy fan moves in a year (default: the radius)
+  --tolerance T    smallest share of fellow fans nearby that keeps a fan in place,
+                   0 to 1 (default 0.5)
+  --metric M       neighbourhood shape: circle or square (default circle)
+  --years Y        stop after Y years (default 100); stops earlier once nobody moves
+
+Output:
+  --save FILE      write the final city as a population file
+  --quiet          print only the summary
+
+  --help           show this help
+  --version        show the version
+)";
+
+namespace {
+
+template <typename T>
+std::expected<T, std::string> parseValue(std::string_view option, std::string_view text) {
+    T value{};
+    const char* end = text.data() + text.size();
+    const auto [ptr, error] = std::from_chars(text.data(), end, value);
+    if (error != std::errc{} || ptr != end) {
+        if constexpr (std::is_floating_point_v<T>) {
+            return std::unexpected(std::format("{} needs a number, got \"{}\"", option, text));
+        } else {
+            return std::unexpected(
+                std::format("{} needs a whole number, got \"{}\"", option, text));
+        }
+    }
+    return value;
+}
+
+template <typename T>
+std::expected<T, std::string> parseInRange(std::string_view option, std::string_view text, T min,
+                                           T max) {
+    auto value = parseValue<T>(option, text);
+    if (value && (*value < min || *value > max)) {
+        return std::unexpected(std::format("{} must be between {} and {}", option, min, max));
+    }
+    return value;
+}
+
+}  // namespace
+
+std::expected<Options, std::string> parseOptions(std::span<const std::string_view> args) {
+    Options options;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string_view option = args[i];
+        if (option == "--help" || option == "-h") {
+            options.help = true;
+            continue;
+        }
+        if (option == "--version") {
+            options.version = true;
+            continue;
+        }
+        if (option == "--quiet" || option == "-q") {
+            options.quiet = true;
+            continue;
+        }
+        if (i + 1 == args.size()) {
+            if (!option.starts_with("--")) {
+                return std::unexpected(std::format("unexpected argument \"{}\"", option));
+            }
+            return std::unexpected(std::format("unknown option {} or it needs a value", option));
+        }
+        const std::string_view value = args[++i];
+        std::expected<void, std::string> result;
+        const auto assign = [&](auto& target, auto parsed) {
+            if (parsed) {
+                target = *parsed;
+            } else {
+                result = std::unexpected(parsed.error());
+            }
+        };
+
+        if (option == "--fans") {
+            assign(options.fans, parseInRange<std::size_t>(option, value, 0, kMaxFans));
+        } else if (option == "--legia") {
+            assign(options.legiaShare, parseInRange(option, value, 0.0, 1.0));
+        } else if (option == "--load") {
+            options.load = std::string(value);
+        } else if (option == "--size") {
+            assign(options.params.size, parseInRange(option, value, 1e-6, 1e9));
+        } else if (option == "--seed") {
+            std::uint64_t seed = 0;
+            assign(seed, parseValue<std::uint64_t>(option, value));
+            options.seed = seed;
+        } else if (option == "--radius") {
+            assign(options.params.radius, parseValue<double>(option, value));
+        } else if (option == "--step") {
+            assign(options.params.step, parseValue<double>(option, value));
+            options.stepGiven = true;
+        } else if (option == "--tolerance") {
+            assign(options.params.tolerance, parseInRange(option, value, 0.0, 1.0));
+        } else if (option == "--metric") {
+            if (const auto metric = parseMetric(value)) {
+                options.params.metric = *metric;
+            } else {
+                result = std::unexpected(
+                    std::format("--metric must be circle or square, got \"{}\"", value));
+            }
+        } else if (option == "--years") {
+            assign(options.years, parseInRange(option, value, 0, 1'000'000));
+        } else if (option == "--save") {
+            options.save = std::string(value);
+        } else {
+            return std::unexpected(std::format("unknown option {}", option));
+        }
+        if (!result) {
+            return std::unexpected(result.error());
+        }
+    }
+    if (!options.stepGiven) {
+        options.params.step = options.params.radius;
+    }
+    if (auto error = options.params.validate()) {
+        return std::unexpected(*error);
+    }
+    return options;
+}
+
+}  // namespace derby::cli
