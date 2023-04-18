@@ -1,0 +1,49 @@
+# Two streets on a 40 x 40 map: Legia fans along y = 10, Polonia fans along y = 30,
+# and a few fans who live on the wrong street.
+#
+#   derby --load examples/two-streets.txt --size 40 --radius 4 --gif two-streets.gif
+1 10 Legia
+1 30 Polonia
+3 10 Legia
+3 30 Polonia
+5 10 Legia
+5 30 Polonia
+7 10 Legia
+7 30 Polonia
+9 10 Legia
+9 30 Polonia
+11 10 Legia
+11 30 Polonia
+13 10 Legia
+13 30 Polonia
+15 10 Legia
+15 30 Polonia
+17 10 Legia
+17 30 Polonia
+19 10 Legia
+19 30 Polonia
+21 10 Legia
+21 30 Polonia
+23 10 Legia
+23 30 Polonia
+25 10 Legia
+25 30 Polonia
+27 10 Legia
+27 30 Polonia
+29 10 Legia
+29 30 Polonia
+31 10 Legia
+31 30 Polonia
+33 10 Legia
+33 30 Polonia
+35 10 Legia
+35 30 Polonia
+37 10 Legia
+37 30 Polonia
+39 10 Legia
+39 30 Polonia
+5 11 Polonia
+21 11 Polonia
+33 11 Polonia
+9 29 Legia
+27 29 Legia

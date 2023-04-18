@@ -1,0 +1,3 @@
+# The third line names a club that is not in the derby.
+10 10 Legia
+12 10 Wisla

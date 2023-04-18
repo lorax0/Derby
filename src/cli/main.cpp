@@ -1,9 +1,11 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <print>
 #include <sstream>
@@ -12,6 +14,7 @@
 #include <vector>
 
 #include "derby/city.hpp"
+#include "derby/image.hpp"
 #include "derby/population.hpp"
 #include "options.hpp"
 
@@ -45,6 +48,57 @@ City makeCity(const cli::Options& options, std::uint64_t seed) {
     return {options.params, std::move(*fans), seed};
 }
 
+class Recorder {
+public:
+    explicit Recorder(const cli::Options& options) : options_(options) {
+        if (options.frames) {
+            std::filesystem::create_directories(*options.frames);
+        }
+        if (options.gif) {
+            gifFile_.open(*options.gif, std::ios::binary);
+            if (!gifFile_) {
+                throw std::runtime_error(std::format("cannot write {}", *options.gif));
+            }
+            const int pixels = options.render.pixels;
+            gif_ =
+                std::make_unique<GifWriter>(gifFile_, pixels, pixels, (options.delayMs + 5) / 10);
+        }
+    }
+
+    void record(const City& city) {
+        if (!options_.frames && !gif_) {
+            return;
+        }
+        const Image image = render(city.fans(), city.params().size, options_.render);
+        if (gif_) {
+            gif_->add(image);
+        }
+        if (options_.frames) {
+            const auto path = std::filesystem::path(*options_.frames) /
+                              std::format("year-{:03}.ppm", city.year());
+            std::ofstream out(path, std::ios::binary);
+            writePpm(out, image);
+            if (!out) {
+                throw std::runtime_error(std::format("cannot write {}", path.string()));
+            }
+        }
+    }
+
+    void finish() {
+        if (gif_) {
+            gif_->finish();
+            if (!gifFile_) {
+                throw std::runtime_error(std::format("cannot write {}", options_.gif.value_or("")));
+            }
+        }
+    }
+
+private:
+    const cli::Options& options_;
+    std::ofstream gifFile_;
+    std::unique_ptr<GifWriter> gif_;
+};
+
 void printHeader(const City& city, std::uint64_t seed) {
     std::size_t legia = 0;
     for (const Fan& fan : city.fans()) {
@@ -63,6 +117,7 @@ int run(const cli::Options& options) {
     const std::uint64_t seed = options.seed.value_or(
         static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count()));
     City city = makeCity(options, seed);
+    Recorder recorder(options);
 
     if (!options.quiet) {
         printHeader(city, seed);
@@ -73,6 +128,7 @@ int run(const cli::Options& options) {
     while (true) {
         stats = city.stats();
         startSegregation = startSegregation.value_or(stats.segregation);
+        recorder.record(city);
         if (!options.quiet) {
             const double unhappy = stats.fans == 0 ? 0.0
                                                    : static_cast<double>(stats.unhappy) /
@@ -86,6 +142,7 @@ int run(const cli::Options& options) {
         }
         moved = city.step();
     }
+    recorder.finish();
 
     if (!options.quiet) {
         std::println();

@@ -17,6 +17,7 @@ endif()
 option(DERBY_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(DERBY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(DERBY_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(DERBY_FUZZ "Build the libFuzzer targets (Clang only)" OFF)
 option(DERBY_COVERAGE "Build with coverage instrumentation (GCC or Clang)" OFF)
 
 add_library(derby_warnings INTERFACE)
@@ -47,6 +48,11 @@ endif()
 add_subdirectory(src/core)
 
 add_subdirectory(src/cli)
+add_subdirectory(tools)
+
+if(DERBY_FUZZ)
+    add_subdirectory(fuzz)
+endif()
 
 if(DERBY_BUILD_TESTS)
     enable_testing()

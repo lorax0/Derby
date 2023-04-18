@@ -18,6 +18,68 @@ bool equalsIgnoringCase(std::string_view a, std::string_view b) {
     });
 }
 
+class Grid {
+public:
+    Grid(std::span<const Fan> fans, double size, double radius) {
+        const double byRadius = std::floor(size / radius);
+        const double byCount = 2.0 * std::ceil(std::sqrt(static_cast<double>(fans.size()))) + 1.0;
+        cells_ = static_cast<int>(std::clamp(std::min(byRadius, byCount), 1.0, 4096.0));
+        cellSide_ = size / cells_;
+
+        const auto cellCount = static_cast<std::size_t>(cells_) * static_cast<std::size_t>(cells_);
+        start_.assign(cellCount + 1, 0);
+        std::vector<std::size_t> cellOf(fans.size());
+        for (std::size_t i = 0; i < fans.size(); ++i) {
+            cellOf[i] = cell(column(fans[i].position.x), column(fans[i].position.y));
+            ++start_[cellOf[i] + 1];
+        }
+        for (std::size_t c = 0; c < cellCount; ++c) {
+            start_[c + 1] += start_[c];
+        }
+        members_.resize(fans.size());
+        std::vector<std::uint32_t> fill(start_.begin(), start_.end() - 1);
+        for (std::size_t i = 0; i < fans.size(); ++i) {
+            members_[fill[cellOf[i]]++] = static_cast<std::uint32_t>(i);
+        }
+    }
+
+    template <typename Visit>
+    void forEachNear(Vec2 point, Visit&& visit) const {
+        if (cells_ < 3) {
+            for (const std::uint32_t j : members_) {
+                visit(j);
+            }
+            return;
+        }
+        const int cx = column(point.x);
+        const int cy = column(point.y);
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const std::size_t c =
+                    cell((cx + dx + cells_) % cells_, (cy + dy + cells_) % cells_);
+                for (std::size_t k = start_[c]; k < start_[c + 1]; ++k) {
+                    visit(members_[k]);
+                }
+            }
+        }
+    }
+
+private:
+    [[nodiscard]] int column(double coordinate) const {
+        return std::min(static_cast<int>(coordinate / cellSide_), cells_ - 1);
+    }
+
+    [[nodiscard]] std::size_t cell(int x, int y) const {
+        return (static_cast<std::size_t>(y) * static_cast<std::size_t>(cells_)) +
+               static_cast<std::size_t>(x);
+    }
+
+    int cells_ = 1;
+    double cellSide_ = 1.0;
+    std::vector<std::size_t> start_;
+    std::vector<std::uint32_t> members_;
+};
+
 bool inside(Vec2 p, double size) {
     return p.x >= 0.0 && p.x < size && p.y >= 0.0 && p.y < size;
 }
@@ -108,21 +170,25 @@ City City::random(const Params& params, std::size_t count, double legiaShare, st
 
 std::vector<Neighbourhood> City::survey() const {
     std::vector<Neighbourhood> result(fans_.size());
+    const Grid grid(fans_, params_.size, params_.radius);
     for (std::size_t i = 0; i < fans_.size(); ++i) {
         const Fan& fan = fans_[i];
         Neighbourhood& hood = result[i];
-        for (std::size_t j = 0; j < fans_.size(); ++j) {
+        grid.forEachNear(fan.position, [&](std::uint32_t j) {
+            if (j == i) {
+                return;
+            }
             const Fan& other = fans_[j];
-            if (j == i || !withinRadius(fan.position, other.position, params_.radius, params_.size,
-                                        params_.metric)) {
-                continue;
+            if (!withinRadius(fan.position, other.position, params_.radius, params_.size,
+                              params_.metric)) {
+                return;
             }
             if (other.club == fan.club) {
                 ++hood.allies;
             } else {
                 ++hood.rivals;
             }
-        }
+        });
     }
     return result;
 }

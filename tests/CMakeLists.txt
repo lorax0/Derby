@@ -12,6 +12,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(derby_tests
     city_test.cpp
     geometry_test.cpp
+    image_test.cpp
     population_test.cpp
     rng_test.cpp)
 target_link_libraries(derby_tests PRIVATE derby::core derby_warnings GTest::gtest_main)
@@ -39,3 +40,6 @@ set_tests_properties(cli.bad-file PROPERTIES WILL_FAIL ON)
 add_test(NAME cli.bad-option COMMAND ${DERBY_CLI} --tolerance 2)
 set_tests_properties(cli.bad-option PROPERTIES WILL_FAIL ON)
 
+add_test(NAME cli.outputs COMMAND ${CMAKE_COMMAND}
+    -DDERBY=${DERBY_CLI} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-outputs
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_outputs.cmake)

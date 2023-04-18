@@ -1,6 +1,7 @@
 add_library(derby_core
     city.cpp
     geometry.cpp
+    image.cpp
     population.cpp
     rng.cpp)
 add_library(derby::core ALIAS derby_core)

@@ -29,6 +29,11 @@ Model:
   --years Y        stop after Y years (default 100); stops earlier once nobody moves
 
 Output:
+  --gif FILE       animated GIF of the run
+  --frames DIR     one PPM image per year: DIR/year-000.ppm, DIR/year-001.ppm, ...
+  --pixels N       image size in pixels (default 512)
+  --dot R          dot radius in pixels (default 3)
+  --delay MS       time between GIF frames in milliseconds (default 100)
   --save FILE      write the final city as a population file
   --quiet          print only the summary
 
@@ -126,8 +131,18 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
             }
         } else if (option == "--years") {
             assign(options.years, parseInRange(option, value, 0, 1'000'000));
+        } else if (option == "--gif") {
+            options.gif = std::string(value);
+        } else if (option == "--frames") {
+            options.frames = std::string(value);
         } else if (option == "--save") {
             options.save = std::string(value);
+        } else if (option == "--pixels") {
+            assign(options.render.pixels, parseInRange(option, value, 16, kMaxPixels));
+        } else if (option == "--dot") {
+            assign(options.render.dotRadius, parseInRange(option, value, 0, kMaxDotRadius));
+        } else if (option == "--delay") {
+            assign(options.delayMs, parseInRange(option, value, 0, 600'000));
         } else {
             return std::unexpected(std::format("unknown option {}", option));
         }

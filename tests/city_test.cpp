@@ -16,6 +16,26 @@ Fan polonia(double x, double y) {
     return {{x, y}, Club::Polonia};
 }
 
+std::vector<Neighbourhood> naiveSurvey(const City& city) {
+    const auto fans = city.fans();
+    const Params& p = city.params();
+    std::vector<Neighbourhood> result(fans.size());
+    for (std::size_t i = 0; i < fans.size(); ++i) {
+        for (std::size_t j = 0; j < fans.size(); ++j) {
+            if (i == j ||
+                !withinRadius(fans[i].position, fans[j].position, p.radius, p.size, p.metric)) {
+                continue;
+            }
+            if (fans[i].club == fans[j].club) {
+                ++result[i].allies;
+            } else {
+                ++result[i].rivals;
+            }
+        }
+    }
+    return result;
+}
+
 TEST(Club, NamesAreCaseInsensitive) {
     EXPECT_EQ(parseClub("Legia"), Club::Legia);
     EXPECT_EQ(parseClub("POLONIA"), Club::Polonia);
@@ -98,6 +118,30 @@ TEST(City, FansOnTheSameSpotSeeEachOther) {
     const City city(Params{}, {legia(5, 5), legia(5, 5)}, 1);
     EXPECT_EQ(city.survey()[0], (Neighbourhood{1, 0}));
 }
+
+class GridMatchesNaive : public ::testing::TestWithParam<std::tuple<double, Metric, std::size_t>> {
+};
+
+TEST_P(GridMatchesNaive, OnRandomCities) {
+    const auto [radius, metric, count] = GetParam();
+    Params params;
+    params.radius = radius;
+    params.metric = metric;
+    City city = City::random(params, count, 0.5, 99);
+    for (int year = 0; year < 3; ++year) {
+        ASSERT_EQ(city.survey(), naiveSurvey(city)) << "year " << year;
+        city.step();
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(Radii, GridMatchesNaive,
+                         ::testing::Values(std::tuple{5.0, Metric::Circle, std::size_t{800}},
+                                           std::tuple{5.0, Metric::Square, std::size_t{800}},
+                                           std::tuple{0.7, Metric::Circle, std::size_t{3000}},
+                                           std::tuple{33.4, Metric::Circle, std::size_t{300}},
+                                           std::tuple{60.0, Metric::Square, std::size_t{200}},
+                                           std::tuple{2.0, Metric::Circle, std::size_t{1}},
+                                           std::tuple{2.0, Metric::Circle, std::size_t{0}}));
 
 TEST(City, StatsSummariseTheSurvey) {
     const std::vector<Neighbourhood> survey{{3, 1}, {1, 3}, {0, 0}, {2, 2}};

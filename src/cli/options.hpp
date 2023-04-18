@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "derby/city.hpp"
+#include "derby/image.hpp"
 
 namespace derby::cli {
 
@@ -21,7 +22,11 @@ struct Options {
     std::optional<std::uint64_t> seed;
     int years = 100;
 
+    std::optional<std::string> gif;
+    std::optional<std::string> frames;
     std::optional<std::string> save;
+    RenderOptions render;
+    int delayMs = 100;
     bool quiet = false;
 
     bool help = false;

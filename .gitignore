@@ -9,5 +9,13 @@
 /.vscode/
 *.user
 
+# Simulation output
+*.gif
+*.ppm
+!/docs/*.gif
 
 
+# Fuzzing
+crash-*
+leak-*
+timeout-*
