@@ -47,14 +47,18 @@ endif()
 
 add_subdirectory(src/core)
 
-add_subdirectory(src/cli)
-add_subdirectory(tools)
+if(EMSCRIPTEN)
+    add_subdirectory(src/web)
+else()
+    add_subdirectory(src/cli)
+    add_subdirectory(tools)
+endif()
 
 if(DERBY_FUZZ)
     add_subdirectory(fuzz)
 endif()
 
-if(DERBY_BUILD_TESTS)
+if(DERBY_BUILD_TESTS AND NOT EMSCRIPTEN)
     enable_testing()
     add_subdirectory(tests)
 endif()

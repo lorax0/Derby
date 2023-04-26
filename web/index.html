@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Derby: Schelling's segregation model</title>
+  <meta name="description" content="Legia and Polonia fans move around Warsaw until their neighbours support the same club. Schelling's segregation model in C++ compiled to WebAssembly.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Derby</h1>
+    <p>Mild preferences, sharp borders: Schelling's segregation model with Legia and Polonia fans.</p>
+  </header>
+
+  <main class="layout">
+    <section class="map-area" aria-label="City map">
+      <canvas id="map" width="720" height="720" aria-describedby="status"></canvas>
+      <p class="legend">
+        <span><i class="dot legia" aria-hidden="true"></i>Legia</span>
+        <span><i class="dot polonia" aria-hidden="true"></i>Polonia</span>
+        <span id="legend-unhappy"><i class="dot unhappy" aria-hidden="true"></i>wants to move</span>
+      </p>
+    </section>
+
+    <aside class="panel">
+      <div class="figures">
+        <div><span class="label">Year</span><strong id="year">0</strong></div>
+        <div><span class="label">Unhappy</span><strong id="unhappy">0</strong></div>
+        <div><span class="label">Segregation</span><strong id="segregation">0%</strong></div>
+      </div>
+      <canvas id="chart" width="300" height="120" aria-label="Segregation and unhappy fans over the years" role="img"></canvas>
+
+      <p id="status" class="status" role="status" aria-live="polite">Loading…</p>
+
+      <div class="actions">
+        <button id="play" type="button" class="primary">Play</button>
+        <button id="step" type="button">Step</button>
+        <button id="reset" type="button">New city</button>
+      </div>
+
+      <form id="setup" class="setup" autocomplete="off">
+        <label>
+          <span>Tolerance <output name="toleranceOut">50%</output></span>
+          <input type="range" name="tolerance" min="0" max="100" step="5" value="50">
+          <small>The smallest share of fellow fans nearby that keeps a fan where they live.</small>
+        </label>
+        <label>
+          <span>Fans <output name="fansOut">2000</output></span>
+          <input type="range" name="fans" min="200" max="6000" step="100" value="2000">
+        </label>
+        <label>
+          <span>Legia fans <output name="legiaOut">50%</output></span>
+          <input type="range" name="legia" min="10" max="90" step="5" value="50">
+        </label>
+        <label>
+          <span>Neighbourhood radius <output name="radiusOut">5</output></span>
+          <input type="range" name="radius" min="2" max="12" step="0.5" value="5">
+        </label>
+        <div class="row">
+          <label>Shape
+            <select name="metric">
+              <option value="circle" selected>Circle</option>
+              <option value="square">Square</option>
+            </select>
+          </label>
+          <label>Seed
+            <input type="number" name="seed" min="0" max="4294967295" step="1" value="1">
+          </label>
+        </div>
+        <label>
+          <span>Speed <output name="speedOut">8 years/s</output></span>
+          <input type="range" name="speed" min="1" max="30" step="1" value="8">
+        </label>
+        <label class="check">
+          <input type="checkbox" name="showUnhappy" checked>
+          Mark fans who want to move
+        </label>
+      </form>
+
+      <details class="about">
+        <summary>How it works</summary>
+        <p>Every fan looks at the fans within the neighbourhood radius. If fewer than the tolerance
+          support the same club, the fan is unhappy and moves the length of the radius in a random
+          direction. The map wraps around at the edges.</p>
+        <p><strong>Segregation</strong> is the average share of a fan's neighbours who support the
+          same club. A random city starts near 50%.</p>
+        <p>The simulation is the same C++ code as the
+          <a href="https://gitlab.com/lorax0/derby">command line version</a>, compiled to
+          WebAssembly: the same seed gives the same city in both.</p>
+      </details>
+    </aside>
+  </main>
+</body>
+</html>

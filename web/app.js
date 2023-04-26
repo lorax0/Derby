@@ -1,0 +1,176 @@
+import createDerby from "./derby.js";
+import { Chart } from "./chart.js";
+
+const $ = (id) => document.getElementById(id);
+const form = $("setup");
+const mapCanvas = $("map");
+const map = mapCanvas.getContext("2d");
+const chart = new Chart($("chart"));
+const playButton = $("play");
+
+const derby = await createDerby();
+
+let city = null;
+let playing = false;
+let timer = 0;
+
+const percent = (share) => `${(share * 100).toFixed(1)}%`;
+
+function settings() {
+  const data = new FormData(form);
+  return {
+    fans: Number(data.get("fans")),
+    legia: Number(data.get("legia")) / 100,
+    radius: Number(data.get("radius")),
+    tolerance: Number(data.get("tolerance")) / 100,
+    square: data.get("metric") === "square",
+    seed: Math.max(0, Math.min(4294967295, Math.floor(Number(data.get("seed")) || 0))),
+    speed: Number(data.get("speed")),
+    showUnhappy: data.get("showUnhappy") === "on",
+  };
+}
+
+function showSettings() {
+  const s = settings();
+  form.elements.toleranceOut.value = `${Math.round(s.tolerance * 100)}%`;
+  form.elements.fansOut.value = s.fans;
+  form.elements.legiaOut.value = `${Math.round(s.legia * 100)}%`;
+  form.elements.radiusOut.value = s.radius;
+  form.elements.speedOut.value = `${s.speed} years/s`;
+  $("legend-unhappy").hidden = !s.showUnhappy;
+}
+
+function draw() {
+  const ratio = window.devicePixelRatio || 1;
+  const width = mapCanvas.clientWidth || 720;
+  if (mapCanvas.width !== Math.round(width * ratio)) {
+    mapCanvas.width = Math.round(width * ratio);
+    mapCanvas.height = Math.round(width * ratio);
+  }
+  const pixels = mapCanvas.width;
+  const scale = pixels / city.size();
+  const styles = getComputedStyle(document.documentElement);
+  const colours = [styles.getPropertyValue("--legia"), styles.getPropertyValue("--polonia")];
+  const dot = Math.max(1.5 * ratio, Math.min(0.45 * scale, 6 * ratio));
+  const { showUnhappy } = settings();
+
+  map.fillStyle = styles.getPropertyValue("--map");
+  map.fillRect(0, 0, pixels, pixels);
+  const fans = city.fans();
+  for (const club of [0, 1]) {
+    map.fillStyle = colours[club];
+    map.beginPath();
+    for (let i = 0; i < fans.length; i += 4) {
+      if (fans[i + 2] !== club) continue;
+      const x = fans[i] * scale;
+      const y = fans[i + 1] * scale;
+      map.moveTo(x + dot, y);
+      map.arc(x, y, dot, 0, 2 * Math.PI);
+    }
+    map.fill();
+  }
+  if (showUnhappy) {
+    map.strokeStyle = styles.getPropertyValue("--unhappy");
+    map.lineWidth = Math.max(1, dot * 0.45);
+    map.beginPath();
+    for (let i = 0; i < fans.length; i += 4) {
+      if (fans[i + 3] !== 1) continue;
+      const x = fans[i] * scale;
+      const y = fans[i + 1] * scale;
+      map.moveTo(x + dot * 1.7, y);
+      map.arc(x, y, dot * 1.7, 0, 2 * Math.PI);
+    }
+    map.stroke();
+  }
+}
+
+function report(moved) {
+  const stats = city.stats();
+  $("year").textContent = stats.year;
+  $("unhappy").textContent = stats.unhappy;
+  $("segregation").textContent = percent(stats.segregation);
+  chart.push(stats);
+
+  const status = $("status");
+  if (stats.unhappy === 0) {
+    status.textContent =
+      stats.year === 0
+        ? "Everybody is happy already. Raise the tolerance to see fans move."
+        : `Year ${stats.year}: everybody is happy, nobody moves any more.`;
+  } else if (moved === undefined) {
+    status.textContent = `A random city. ${stats.unhappy} of ${stats.fans} fans want to move.`;
+  } else {
+    status.textContent = `Year ${stats.year}: ${moved} fans moved, ${stats.unhappy} still want to.`;
+  }
+  return stats;
+}
+
+function reset() {
+  const s = settings();
+  city?.delete();
+  city = new derby.City(s.fans, s.legia, s.radius, s.tolerance, s.square, s.seed);
+  chart.clear();
+  report();
+  draw();
+  if (city.stats().unhappy === 0) pause();
+}
+
+function step() {
+  const moved = city.step();
+  const stats = report(moved);
+  draw();
+  if (stats.unhappy === 0) pause();
+}
+
+function tick() {
+  step();
+  if (playing) timer = setTimeout(tick, 1000 / settings().speed);
+}
+
+function play() {
+  if (playing) return;
+  if (city.stats().unhappy === 0) reset();
+  playing = true;
+  playButton.textContent = "Pause";
+  tick();
+}
+
+function pause() {
+  playing = false;
+  clearTimeout(timer);
+  playButton.textContent = "Play";
+}
+
+playButton.addEventListener("click", () => (playing ? pause() : play()));
+$("step").addEventListener("click", () => {
+  pause();
+  step();
+});
+$("reset").addEventListener("click", () => {
+  pause();
+  form.elements.seed.value = Math.floor(Math.random() * 1e6);
+  reset();
+});
+
+form.addEventListener("submit", (event) => event.preventDefault());
+form.addEventListener("input", (event) => {
+  showSettings();
+  const name = event.target.name;
+  if (name === "speed") return;
+  if (name === "showUnhappy") {
+    draw();
+    return;
+  }
+  const wasPlaying = playing;
+  pause();
+  reset();
+  if (wasPlaying) play();
+});
+window.addEventListener("resize", () => {
+  draw();
+  chart.draw();
+});
+
+showSettings();
+reset();
+document.body.dataset.ready = "true";
