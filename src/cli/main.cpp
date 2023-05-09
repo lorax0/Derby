@@ -126,7 +126,8 @@ int run(const cli::Options& options) {
     std::optional<std::size_t> moved;
     Stats stats;
     while (true) {
-        stats = city.stats();
+        const std::vector<Neighbourhood> survey = city.survey();
+        stats = City::stats(survey, city.params().tolerance);
         startSegregation = startSegregation.value_or(stats.segregation);
         recorder.record(city);
         if (!options.quiet) {
@@ -140,7 +141,7 @@ int run(const cli::Options& options) {
         if (stats.unhappy == 0 || city.year() >= options.years) {
             break;
         }
-        moved = city.step();
+        moved = city.step(survey);
     }
     recorder.finish();
 

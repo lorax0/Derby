@@ -13,9 +13,11 @@ add_executable(derby_tests
     city_test.cpp
     geometry_test.cpp
     image_test.cpp
+    options_test.cpp
     population_test.cpp
     rng_test.cpp)
-target_link_libraries(derby_tests PRIVATE derby::core derby_warnings GTest::gtest_main)
+target_link_libraries(derby_tests PRIVATE derby::core derby_cli_options derby_warnings
+    GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(derby_tests DISCOVERY_TIMEOUT 30)

@@ -201,6 +201,16 @@ TEST(City, ZeroStepKeepsEveryoneInPlace) {
     EXPECT_TRUE(std::ranges::equal(before, city.fans()));
 }
 
+TEST(City, StepWithASurveyMatchesPlainStep) {
+    City a = City::random(Params{}, 1000, 0.5, 8);
+    City b = City::random(Params{}, 1000, 0.5, 8);
+    for (int year = 0; year < 5; ++year) {
+        ASSERT_EQ(a.step(), b.step(b.survey()));
+    }
+    EXPECT_TRUE(std::ranges::equal(a.fans(), b.fans()));
+    EXPECT_THROW(b.step(std::vector<Neighbourhood>(3)), std::invalid_argument);
+}
+
 TEST(City, SameSeedSameHistory) {
     City a = City::random(Params{}, 1000, 0.5, 2024);
     City b = City::random(Params{}, 1000, 0.5, 2024);

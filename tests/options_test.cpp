@@ -1,0 +1,114 @@
+#include "options.hpp"
+
+#include <gtest/gtest.h>
+
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace derby::cli {
+namespace {
+
+auto parse(std::initializer_list<std::string_view> args) {
+    const std::vector<std::string_view> list(args);
+    return parseOptions(list);
+}
+
+TEST(Options, Defaults) {
+    const auto options = parse({});
+    ASSERT_TRUE(options) << options.error();
+    EXPECT_EQ(options->fans, 2000U);
+    EXPECT_DOUBLE_EQ(options->legiaShare, 0.5);
+    EXPECT_EQ(options->years, 100);
+    EXPECT_FALSE(options->seed);
+    EXPECT_FALSE(options->load);
+    EXPECT_FALSE(options->quiet);
+    EXPECT_DOUBLE_EQ(options->params.radius, 5.0);
+    EXPECT_DOUBLE_EQ(options->params.step, 5.0);
+    EXPECT_EQ(options->params.metric, Metric::Circle);
+}
+
+TEST(Options, ReadsEveryOption) {
+    const auto options = parse({"--fans",      "300", "--legia",  "0.25",
+                                "--size",      "50",  "--seed",   "18446744073709551615",
+                                "--radius",    "3.5", "--step",   "1",
+                                "--tolerance", "0.7", "--metric", "square",
+                                "--years",     "12",  "--gif",    "a.gif",
+                                "--frames",    "out", "--save",   "s.txt",
+                                "--pixels",    "256", "--dot",    "2",
+                                "--delay",     "40",  "--load",   "city.txt",
+                                "-q"});
+    ASSERT_TRUE(options) << options.error();
+    EXPECT_EQ(options->fans, 300U);
+    EXPECT_DOUBLE_EQ(options->legiaShare, 0.25);
+    EXPECT_DOUBLE_EQ(options->params.size, 50.0);
+    EXPECT_EQ(options->seed, 18446744073709551615ULL);
+    EXPECT_DOUBLE_EQ(options->params.radius, 3.5);
+    EXPECT_DOUBLE_EQ(options->params.step, 1.0);
+    EXPECT_DOUBLE_EQ(options->params.tolerance, 0.7);
+    EXPECT_EQ(options->params.metric, Metric::Square);
+    EXPECT_EQ(options->years, 12);
+    EXPECT_EQ(options->gif, "a.gif");
+    EXPECT_EQ(options->frames, "out");
+    EXPECT_EQ(options->save, "s.txt");
+    EXPECT_EQ(options->render.pixels, 256);
+    EXPECT_EQ(options->render.dotRadius, 2);
+    EXPECT_EQ(options->delayMs, 40);
+    EXPECT_EQ(options->load, "city.txt");
+    EXPECT_TRUE(options->quiet);
+}
+
+TEST(Options, StepFollowsTheRadiusUnlessGiven) {
+    EXPECT_DOUBLE_EQ(parse({"--radius", "8"})->params.step, 8.0);
+    EXPECT_DOUBLE_EQ(parse({"--step", "2", "--radius", "8"})->params.step, 2.0);
+    EXPECT_DOUBLE_EQ(parse({"--step", "0"})->params.step, 0.0);
+}
+
+TEST(Options, HelpAndVersion) {
+    EXPECT_TRUE(parse({"--help"})->help);
+    EXPECT_TRUE(parse({"-h"})->help);
+    EXPECT_TRUE(parse({"--version"})->version);
+    EXPECT_NE(kUsage.find("--tolerance"), std::string_view::npos);
+}
+
+TEST(Options, LaterValuesWin) {
+    EXPECT_EQ(parse({"--fans", "10", "--fans", "20"})->fans, 20U);
+}
+
+struct BadArguments {
+    std::vector<std::string_view> args;
+    std::string message;
+};
+
+class OptionErrors : public ::testing::TestWithParam<BadArguments> {};
+
+TEST_P(OptionErrors, AreExplained) {
+    const auto& [args, message] = GetParam();
+    const auto options = parseOptions(args);
+    ASSERT_FALSE(options);
+    EXPECT_EQ(options.error(), message);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, OptionErrors,
+    ::testing::Values(
+        BadArguments{{"--colour", "red"}, "unknown option --colour"},
+        BadArguments{{"--fans"}, "unknown option --fans or it needs a value"},
+        BadArguments{{"stray"}, "unexpected argument \"stray\""},
+        BadArguments{{"--fans", "many"}, "--fans needs a whole number, got \"many\""},
+        BadArguments{{"--fans", "-5"}, "--fans needs a whole number, got \"-5\""},
+        BadArguments{{"--fans", "2000000"}, "--fans must be between 0 and 1000000"},
+        BadArguments{{"--legia", "1.5"}, "--legia must be between 0 and 1"},
+        BadArguments{{"--tolerance", "half"}, "--tolerance needs a number, got \"half\""},
+        BadArguments{{"--tolerance", "2"}, "--tolerance must be between 0 and 1"},
+        BadArguments{{"--radius", "0"}, "radius must be greater than 0, got 0"},
+        BadArguments{{"--step", "-1"}, "step must be 0 or more, got -1"},
+        BadArguments{{"--metric", "hexagon"}, "--metric must be circle or square, got \"hexagon\""},
+        BadArguments{{"--years", "-1"}, "--years must be between 0 and 1000000"},
+        BadArguments{{"--pixels", "8"}, "--pixels must be between 16 and 4096"},
+        BadArguments{{"--dot", "100"}, "--dot must be between 0 and 64"},
+        BadArguments{{"--seed", "1.5"}, "--seed needs a whole number, got \"1.5\""}));
+
+}  // namespace
+}  // namespace derby::cli

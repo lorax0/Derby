@@ -71,6 +71,7 @@ public:
     static Stats stats(std::span<const Neighbourhood> survey, double tolerance);
 
     std::size_t step();
+    std::size_t step(std::span<const Neighbourhood> survey);
 
 private:
     void move(Fan& fan);

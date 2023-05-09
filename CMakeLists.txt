@@ -18,6 +18,7 @@ option(DERBY_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(DERBY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(DERBY_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(DERBY_FUZZ "Build the libFuzzer targets (Clang only)" OFF)
+option(DERBY_BUILD_BENCHMARKS "Build the Google Benchmark programs" OFF)
 option(DERBY_COVERAGE "Build with coverage instrumentation (GCC or Clang)" OFF)
 
 add_library(derby_warnings INTERFACE)
@@ -52,6 +53,10 @@ if(EMSCRIPTEN)
 else()
     add_subdirectory(src/cli)
     add_subdirectory(tools)
+endif()
+
+if(DERBY_BUILD_BENCHMARKS AND NOT EMSCRIPTEN)
+    add_subdirectory(bench)
 endif()
 
 if(DERBY_FUZZ)

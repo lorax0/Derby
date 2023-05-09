@@ -21,7 +21,7 @@ public:
     }
 
     int step() {
-        const auto moved = static_cast<int>(city_.step());
+        const auto moved = static_cast<int>(city_.step(survey_));
         refresh();
         return moved;
     }
@@ -52,19 +52,20 @@ private:
     }
 
     void refresh() {
-        const std::vector<Neighbourhood> survey = city_.survey();
-        stats_ = City::stats(survey, city_.params().tolerance);
+        survey_ = city_.survey();
+        stats_ = City::stats(survey_, city_.params().tolerance);
         const auto fans = city_.fans();
         packed_.resize(fans.size() * 4);
         for (std::size_t i = 0; i < fans.size(); ++i) {
             packed_[(i * 4) + 0] = static_cast<float>(fans[i].position.x);
             packed_[(i * 4) + 1] = static_cast<float>(fans[i].position.y);
             packed_[(i * 4) + 2] = fans[i].club == Club::Legia ? 0.0F : 1.0F;
-            packed_[(i * 4) + 3] = isUnhappy(survey[i], city_.params().tolerance) ? 1.0F : 0.0F;
+            packed_[(i * 4) + 3] = isUnhappy(survey_[i], city_.params().tolerance) ? 1.0F : 0.0F;
         }
     }
 
     City city_;
+    std::vector<Neighbourhood> survey_;
     Stats stats_;
     std::vector<float> packed_;
 };

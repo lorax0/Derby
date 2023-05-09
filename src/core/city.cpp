@@ -20,6 +20,12 @@ bool equalsIgnoringCase(std::string_view a, std::string_view b) {
 
 class Grid {
 public:
+    struct Entry {
+        Vec2 position;
+        std::uint32_t index;
+        Club club;
+    };
+
     Grid(std::span<const Fan> fans, double size, double radius) {
         const double byRadius = std::floor(size / radius);
         const double byCount = 2.0 * std::ceil(std::sqrt(static_cast<double>(fans.size()))) + 1.0;
@@ -36,18 +42,21 @@ public:
         for (std::size_t c = 0; c < cellCount; ++c) {
             start_[c + 1] += start_[c];
         }
-        members_.resize(fans.size());
-        std::vector<std::uint32_t> fill(start_.begin(), start_.end() - 1);
+        entries_.resize(fans.size());
+        std::vector<std::size_t> fill(start_.begin(), start_.end() - 1);
         for (std::size_t i = 0; i < fans.size(); ++i) {
-            members_[fill[cellOf[i]]++] = static_cast<std::uint32_t>(i);
+            entries_[fill[cellOf[i]]++] = {fans[i].position, static_cast<std::uint32_t>(i),
+                                           fans[i].club};
         }
     }
+
+    [[nodiscard]] std::span<const Entry> entries() const { return entries_; }
 
     template <typename Visit>
     void forEachNear(Vec2 point, Visit&& visit) const {
         if (cells_ < 3) {
-            for (const std::uint32_t j : members_) {
-                visit(j);
+            for (const Entry& entry : entries_) {
+                visit(entry);
             }
             return;
         }
@@ -58,7 +67,7 @@ public:
                 const std::size_t c =
                     cell((cx + dx + cells_) % cells_, (cy + dy + cells_) % cells_);
                 for (std::size_t k = start_[c]; k < start_[c + 1]; ++k) {
-                    visit(members_[k]);
+                    visit(entries_[k]);
                 }
             }
         }
@@ -77,7 +86,7 @@ private:
     int cells_ = 1;
     double cellSide_ = 1.0;
     std::vector<std::size_t> start_;
-    std::vector<std::uint32_t> members_;
+    std::vector<Entry> entries_;
 };
 
 bool inside(Vec2 p, double size) {
@@ -171,14 +180,12 @@ City City::random(const Params& params, std::size_t count, double legiaShare, st
 std::vector<Neighbourhood> City::survey() const {
     std::vector<Neighbourhood> result(fans_.size());
     const Grid grid(fans_, params_.size, params_.radius);
-    for (std::size_t i = 0; i < fans_.size(); ++i) {
-        const Fan& fan = fans_[i];
-        Neighbourhood& hood = result[i];
-        grid.forEachNear(fan.position, [&](std::uint32_t j) {
-            if (j == i) {
+    for (const Grid::Entry& fan : grid.entries()) {
+        Neighbourhood& hood = result[fan.index];
+        grid.forEachNear(fan.position, [&](const Grid::Entry& other) {
+            if (other.index == fan.index) {
                 return;
             }
-            const Fan& other = fans_[j];
             if (!withinRadius(fan.position, other.position, params_.radius, params_.size,
                               params_.metric)) {
                 return;
@@ -224,10 +231,17 @@ Stats City::stats(std::span<const Neighbourhood> survey, double tolerance) {
 }
 
 std::size_t City::step() {
-    const std::vector<Neighbourhood> hoods = survey();
+    return step(survey());
+}
+
+std::size_t City::step(std::span<const Neighbourhood> survey) {
+    if (survey.size() != fans_.size()) {
+        throw std::invalid_argument(
+            std::format("survey has {} entries for {} fans", survey.size(), fans_.size()));
+    }
     std::size_t moved = 0;
     for (std::size_t i = 0; i < fans_.size(); ++i) {
-        if (isUnhappy(hoods[i], params_.tolerance)) {
+        if (isUnhappy(survey[i], params_.tolerance)) {
             move(fans_[i]);
             ++moved;
         }

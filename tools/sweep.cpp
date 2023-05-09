@@ -28,11 +28,13 @@ struct Outcome {
 Outcome simulate(const Params& params, std::size_t fans, int maxYears, std::uint64_t seed) {
     City city = City::random(params, fans, 0.5, seed);
     Outcome outcome;
-    Stats stats = city.stats();
+    std::vector<Neighbourhood> survey = city.survey();
+    Stats stats = City::stats(survey, params.tolerance);
     outcome.startSegregation = stats.segregation;
     while (stats.unhappy > 0 && city.year() < maxYears) {
-        city.step();
-        stats = city.stats();
+        city.step(survey);
+        survey = city.survey();
+        stats = City::stats(survey, params.tolerance);
     }
     outcome.endSegregation = stats.segregation;
     outcome.unhappy = static_cast<double>(stats.unhappy) / static_cast<double>(stats.fans);
