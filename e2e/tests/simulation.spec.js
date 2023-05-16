@@ -48,6 +48,28 @@ test("changing the seed gives a different city", async ({ page }) => {
   await expect(unhappy(page)).toHaveText(before);
 });
 
+test("the address keeps the settings", async ({ page }) => {
+  await page.locator("input[name=tolerance]").fill("70");
+  await page.locator("input[name=seed]").fill("5");
+  await expect(page).toHaveURL(/tolerance=70/);
+  await expect(page).toHaveURL(/seed=5/);
+  const unhappy = await page.locator("#unhappy").textContent();
+
+  await page.goto(page.url());
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+  await expect(page.locator("input[name=tolerance]")).toHaveValue("70");
+  await expect(page.locator("#unhappy")).toHaveText(unhappy);
+});
+
+test("a link with bad values falls back to sensible ones", async ({ page }) => {
+  await page.goto("/?tolerance=500&fans=abc&metric=hexagon&seed=-3");
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+  await expect(page.locator("input[name=tolerance]")).toHaveValue("100");
+  await expect(page.locator("input[name=fans]")).toHaveValue("2000");
+  await expect(page.locator("select[name=metric]")).toHaveValue("circle");
+  await expect(page.locator("input[name=seed]")).toHaveValue("1");
+});
+
 test("new city resets the year", async ({ page }) => {
   await page.click("#step");
   await expect(year(page)).toHaveText("1");

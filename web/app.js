@@ -30,6 +30,30 @@ function settings() {
   };
 }
 
+const linked = ["tolerance", "fans", "legia", "radius", "metric", "seed"];
+
+function readLink() {
+  const params = new URLSearchParams(location.search);
+  for (const name of linked) {
+    const value = params.get(name);
+    const field = form.elements[name];
+    if (value === null || !field) continue;
+    if (field.tagName === "SELECT") {
+      if ([...field.options].some((option) => option.value === value)) field.value = value;
+    } else if (/^\d+(\.\d+)?$/.test(value)) {
+      const min = Number(field.min);
+      const max = Number(field.max);
+      field.value = String(Math.min(max, Math.max(min, Number(value))));
+    }
+  }
+}
+
+function writeLink() {
+  const params = new URLSearchParams();
+  for (const name of linked) params.set(name, form.elements[name].value);
+  history.replaceState(null, "", `${location.pathname}?${params}`);
+}
+
 function showSettings() {
   const s = settings();
   form.elements.toleranceOut.value = `${Math.round(s.tolerance * 100)}%`;
@@ -110,6 +134,7 @@ function reset() {
   city?.delete();
   city = new derby.City(s.fans, s.legia, s.radius, s.tolerance, s.square, s.seed);
   chart.clear();
+  writeLink();
   report();
   draw();
   if (city.stats().unhappy === 0) pause();
@@ -152,6 +177,15 @@ $("reset").addEventListener("click", () => {
   reset();
 });
 
+$("copy-link").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $("status").textContent = "Link copied. It opens this city with the same seed.";
+  } catch {
+    $("status").textContent = `Copy this link: ${location.href}`;
+  }
+});
+
 form.addEventListener("submit", (event) => event.preventDefault());
 form.addEventListener("input", (event) => {
   showSettings();
@@ -171,6 +205,7 @@ window.addEventListener("resize", () => {
   chart.draw();
 });
 
+readLink();
 showSettings();
 reset();
 document.body.dataset.ready = "true";
