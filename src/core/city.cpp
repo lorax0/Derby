@@ -26,7 +26,7 @@ public:
         Club club;
     };
 
-    Grid(std::span<const Fan> fans, double size, double radius) {
+    Grid(std::span<const Fan> fans, double size, double radius, bool wraps) : wraps_(wraps) {
         const double byRadius = std::floor(size / radius);
         const double byCount = 2.0 * std::ceil(std::sqrt(static_cast<double>(fans.size()))) + 1.0;
         cells_ = static_cast<int>(std::clamp(std::min(byRadius, byCount), 1.0, 4096.0));
@@ -64,8 +64,15 @@ public:
         const int cy = column(point.y);
         for (int dy = -1; dy <= 1; ++dy) {
             for (int dx = -1; dx <= 1; ++dx) {
-                const std::size_t c =
-                    cell((cx + dx + cells_) % cells_, (cy + dy + cells_) % cells_);
+                int x = cx + dx;
+                int y = cy + dy;
+                if (wraps_) {
+                    x = (x + cells_) % cells_;
+                    y = (y + cells_) % cells_;
+                } else if (x < 0 || x >= cells_ || y < 0 || y >= cells_) {
+                    continue;
+                }
+                const std::size_t c = cell(x, y);
                 for (std::size_t k = start_[c]; k < start_[c + 1]; ++k) {
                     visit(entries_[k]);
                 }
@@ -83,6 +90,7 @@ private:
                static_cast<std::size_t>(x);
     }
 
+    bool wraps_ = true;
     int cells_ = 1;
     double cellSide_ = 1.0;
     std::vector<std::size_t> start_;
@@ -128,7 +136,7 @@ std::optional<std::string> Params::validate() const {
     if (std::isnan(tolerance) || tolerance < 0.0 || tolerance > 1.0) {
         return std::format("tolerance must be between 0 and 1, got {}", tolerance);
     }
-    return std::nullopt;
+    return terrain.validate(size, wraps);
 }
 
 bool isUnhappy(Neighbourhood neighbourhood, double tolerance) {
@@ -140,7 +148,7 @@ bool isUnhappy(Neighbourhood neighbourhood, double tolerance) {
 }
 
 City::City(Params params, std::vector<Fan> fans, std::uint64_t seed)
-    : params_(params), fans_(std::move(fans)), rng_(seed) {
+    : params_(std::move(params)), fans_(std::move(fans)), rng_(seed) {
     if (auto error = params_.validate()) {
         throw std::invalid_argument(*error);
     }
@@ -153,6 +161,10 @@ City::City(Params params, std::vector<Fan> fans, std::uint64_t seed)
         if (!inside(p, params_.size)) {
             throw std::invalid_argument(std::format("fan {} at ({}, {}) is outside the {} x {} map",
                                                     i, p.x, p.y, params_.size, params_.size));
+        }
+        if (!livable(p)) {
+            throw std::invalid_argument(
+                std::format("fan {} at ({}, {}) lives in the river", i, p.x, p.y));
         }
     }
 }
@@ -169,17 +181,22 @@ City City::random(const Params& params, std::size_t count, double legiaShare, st
     City city(params, {}, seed);
     city.fans_.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
-        const double x = city.rng_.uniform() * params.size;
-        const double y = city.rng_.uniform() * params.size;
+        Vec2 position;
+        do {
+            const double x = city.rng_.uniform() * params.size;
+            const double y = city.rng_.uniform() * params.size;
+            position = wrap(Vec2{x, y}, params.size);
+        } while (!city.livable(position));
         const Club club = city.rng_.uniform() < legiaShare ? Club::Legia : Club::Polonia;
-        city.fans_.push_back({wrap(Vec2{x, y}, params.size), club});
+        city.fans_.push_back({position, club});
     }
     return city;
 }
 
 std::vector<Neighbourhood> City::survey() const {
     std::vector<Neighbourhood> result(fans_.size());
-    const Grid grid(fans_, params_.size, params_.radius);
+    const Grid grid(fans_, params_.size, params_.radius, params_.wraps);
+    const std::optional<River>& river = params_.terrain.river;
     for (const Grid::Entry& fan : grid.entries()) {
         Neighbourhood& hood = result[fan.index];
         grid.forEachNear(fan.position, [&](const Grid::Entry& other) {
@@ -187,7 +204,10 @@ std::vector<Neighbourhood> City::survey() const {
                 return;
             }
             if (!withinRadius(fan.position, other.position, params_.radius, params_.size,
-                              params_.metric)) {
+                              params_.metric, params_.wraps)) {
+                return;
+            }
+            if (river && river->bank(fan.position) != river->bank(other.position)) {
                 return;
             }
             if (other.club == fan.club) {
@@ -241,8 +261,7 @@ std::size_t City::step(std::span<const Neighbourhood> survey) {
     }
     std::size_t moved = 0;
     for (std::size_t i = 0; i < fans_.size(); ++i) {
-        if (isUnhappy(survey[i], params_.tolerance)) {
-            move(fans_[i]);
+        if (isUnhappy(survey[i], params_.tolerance) && move(fans_[i])) {
             ++moved;
         }
     }
@@ -250,18 +269,54 @@ std::size_t City::step(std::span<const Neighbourhood> survey) {
     return moved;
 }
 
-void City::move(Fan& fan) {
-    double dx = 0.0;
-    double dy = 0.0;
-    double lengthSquared = 0.0;
-    do {
-        dx = (2.0 * rng_.uniform()) - 1.0;
-        dy = (2.0 * rng_.uniform()) - 1.0;
-        lengthSquared = (dx * dx) + (dy * dy);
-    } while (lengthSquared > 1.0 || lengthSquared < 1e-12);
-    const double scale = params_.step / std::sqrt(lengthSquared);
-    fan.position =
-        wrap(Vec2{fan.position.x + (dx * scale), fan.position.y + (dy * scale)}, params_.size);
+bool City::livable(Vec2 point) const {
+    const std::optional<River>& river = params_.terrain.river;
+    return !river || river->bank(point) != 0;
+}
+
+bool City::move(Fan& fan) {
+    const Stadium* stadium = params_.terrain.stadiumOf(fan.club);
+    const double pull = stadium != nullptr ? params_.terrain.pull : 0.0;
+    constexpr int kTries = 16;
+    for (int attempt = 0; attempt < kTries; ++attempt) {
+        double dx = 0.0;
+        double dy = 0.0;
+        double lengthSquared = 0.0;
+        do {
+            dx = (2.0 * rng_.uniform()) - 1.0;
+            dy = (2.0 * rng_.uniform()) - 1.0;
+            lengthSquared = (dx * dx) + (dy * dy);
+        } while (lengthSquared > 1.0 || lengthSquared < 1e-12);
+        double length = std::sqrt(lengthSquared);
+
+        if (pull > 0.0 && stadium != nullptr) {
+            const Vec2 home =
+                displacement(fan.position, stadium->position, params_.size, params_.wraps);
+            const double homeLength = std::sqrt((home.x * home.x) + (home.y * home.y));
+            if (homeLength > 1e-9) {
+                dx = ((1.0 - pull) * dx / length) + (pull * home.x / homeLength);
+                dy = ((1.0 - pull) * dy / length) + (pull * home.y / homeLength);
+                length = std::sqrt((dx * dx) + (dy * dy));
+                if (length < 1e-9) {
+                    continue;
+                }
+            }
+        }
+
+        const double scale = params_.step / length;
+        const Vec2 target{fan.position.x + (dx * scale), fan.position.y + (dy * scale)};
+        if (params_.wraps) {
+            const Vec2 wrapped = wrap(target, params_.size);
+            if (livable(wrapped)) {
+                fan.position = wrapped;
+                return true;
+            }
+        } else if (inside(target, params_.size) && livable(target)) {
+            fan.position = target;
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace derby

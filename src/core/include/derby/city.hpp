@@ -10,6 +10,7 @@
 
 #include "derby/geometry.hpp"
 #include "derby/rng.hpp"
+#include "derby/terrain.hpp"
 
 namespace derby {
 
@@ -33,6 +34,8 @@ struct Params {
     double step = 5.0;
     double tolerance = 0.5;
     Metric metric = Metric::Circle;
+    bool wraps = true;
+    Terrain terrain;
 
     [[nodiscard]] std::optional<std::string> validate() const;
 };
@@ -74,7 +77,8 @@ public:
     std::size_t step(std::span<const Neighbourhood> survey);
 
 private:
-    void move(Fan& fan);
+    bool move(Fan& fan);
+    [[nodiscard]] bool livable(Vec2 point) const;
 
     Params params_;
     std::vector<Fan> fans_;

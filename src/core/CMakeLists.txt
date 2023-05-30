@@ -3,7 +3,8 @@ add_library(derby_core
     geometry.cpp
     image.cpp
     population.cpp
-    rng.cpp)
+    rng.cpp
+    terrain.cpp)
 add_library(derby::core ALIAS derby_core)
 
 target_include_directories(derby_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

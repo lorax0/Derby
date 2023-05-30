@@ -24,13 +24,15 @@ function settings() {
     radius: Number(data.get("radius")),
     tolerance: Number(data.get("tolerance")) / 100,
     square: data.get("metric") === "square",
+    warsaw: data.get("map") === "warsaw",
+    pull: Number(data.get("pull")) / 100,
     seed: Math.max(0, Math.min(4294967295, Math.floor(Number(data.get("seed")) || 0))),
     speed: Number(data.get("speed")),
     showUnhappy: data.get("showUnhappy") === "on",
   };
 }
 
-const linked = ["tolerance", "fans", "legia", "radius", "metric", "seed"];
+const linked = ["tolerance", "fans", "legia", "radius", "metric", "map", "pull", "seed"];
 
 function readLink() {
   const params = new URLSearchParams(location.search);
@@ -61,6 +63,8 @@ function showSettings() {
   form.elements.legiaOut.value = `${Math.round(s.legia * 100)}%`;
   form.elements.radiusOut.value = s.radius;
   form.elements.speedOut.value = `${s.speed} years/s`;
+  form.elements.pullOut.value = `${Math.round(s.pull * 100)}%`;
+  for (const element of document.querySelectorAll(".warsaw-only")) element.hidden = !s.warsaw;
   $("legend-unhappy").hidden = !s.showUnhappy;
 }
 
@@ -80,6 +84,22 @@ function draw() {
 
   map.fillStyle = styles.getPropertyValue("--map");
   map.fillRect(0, 0, pixels, pixels);
+  const terrain = city.terrain();
+  if (terrain.river) {
+    const course = terrain.river;
+    const half = terrain.halfWidth * scale;
+    map.fillStyle = styles.getPropertyValue("--river");
+    map.beginPath();
+    course.forEach((p, i) => {
+      if (i === 0) map.moveTo(p.x * scale - half, p.y * scale);
+      else map.lineTo(p.x * scale - half, p.y * scale);
+    });
+    for (let i = course.length - 1; i >= 0; i--) {
+      map.lineTo(course[i].x * scale + half, course[i].y * scale);
+    }
+    map.closePath();
+    map.fill();
+  }
   const fans = city.fans();
   for (const club of [0, 1]) {
     map.fillStyle = colours[club];
@@ -91,6 +111,24 @@ function draw() {
       map.moveTo(x + dot, y);
       map.arc(x, y, dot, 0, 2 * Math.PI);
     }
+    map.fill();
+  }
+  for (const stadium of terrain.stadiums) {
+    const x = stadium.x * scale;
+    const y = stadium.y * scale;
+    const ring = Math.max(7 * ratio, dot * 3);
+    map.fillStyle = styles.getPropertyValue("--map");
+    map.beginPath();
+    map.arc(x, y, ring + 2 * ratio, 0, 2 * Math.PI);
+    map.fill();
+    map.strokeStyle = colours[stadium.club];
+    map.lineWidth = 2.5 * ratio;
+    map.beginPath();
+    map.arc(x, y, ring, 0, 2 * Math.PI);
+    map.stroke();
+    map.fillStyle = colours[stadium.club];
+    map.beginPath();
+    map.arc(x, y, ring / 3, 0, 2 * Math.PI);
     map.fill();
   }
   if (showUnhappy) {
@@ -132,7 +170,7 @@ function report(moved) {
 function reset() {
   const s = settings();
   city?.delete();
-  city = new derby.City(s.fans, s.legia, s.radius, s.tolerance, s.square, s.seed);
+  city = new derby.City(s.fans, s.legia, s.radius, s.tolerance, s.square, s.warsaw, s.pull, s.seed);
   chart.clear();
   writeLink();
   report();

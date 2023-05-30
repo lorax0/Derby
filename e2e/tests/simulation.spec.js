@@ -70,6 +70,28 @@ test("a link with bad values falls back to sensible ones", async ({ page }) => {
   await expect(page.locator("input[name=seed]")).toHaveValue("1");
 });
 
+test("the Warsaw map shows the river and the pull setting", async ({ page }) => {
+  await expect(page.locator("input[name=pull]")).toBeHidden();
+  await page.selectOption("select[name=map]", "warsaw");
+  await expect(page.locator("input[name=pull]")).toBeVisible();
+  await expect(page).toHaveURL(/map=warsaw/);
+  const river = await page.evaluate(() => {
+    const canvas = document.getElementById("map");
+    const row = canvas
+      .getContext("2d")
+      .getImageData(0, Math.round(canvas.height * 0.05), canvas.width, 1).data;
+    let blue = 0;
+    for (let i = 0; i < row.length; i += 4) {
+      if (row[i + 2] > 200 && row[i] < 180 && row[i + 1] > 180) blue++;
+    }
+    return blue;
+  });
+  expect(river).toBeGreaterThan(5);
+  await page.locator("input[name=speed]").fill("30");
+  await page.click("#play");
+  await expect(status(page)).toContainText("everybody is happy", { timeout: 30_000 });
+});
+
 test("new city resets the year", async ({ page }) => {
   await page.click("#step");
   await expect(year(page)).toHaveText("1");

@@ -45,18 +45,42 @@ double torusOffset(double a, double b, double size) {
     return direct > size / 2.0 ? size - direct : direct;
 }
 
-double distance(Vec2 a, Vec2 b, double size, Metric metric) {
-    const double dx = torusOffset(a.x, b.x, size);
-    const double dy = torusOffset(a.y, b.y, size);
+namespace {
+
+double offset(double a, double b, double size, bool wraps) {
+    return wraps ? torusOffset(a, b, size) : std::abs(a - b);
+}
+
+double signedOffset(double from, double to, double size, bool wraps) {
+    double d = to - from;
+    if (wraps) {
+        if (d > size / 2.0) {
+            d -= size;
+        } else if (d < -size / 2.0) {
+            d += size;
+        }
+    }
+    return d;
+}
+
+}  // namespace
+
+Vec2 displacement(Vec2 from, Vec2 to, double size, bool wraps) {
+    return {signedOffset(from.x, to.x, size, wraps), signedOffset(from.y, to.y, size, wraps)};
+}
+
+double distance(Vec2 a, Vec2 b, double size, Metric metric, bool wraps) {
+    const double dx = offset(a.x, b.x, size, wraps);
+    const double dy = offset(a.y, b.y, size, wraps);
     if (metric == Metric::Square) {
         return std::max(dx, dy);
     }
     return std::sqrt(dx * dx + dy * dy);
 }
 
-bool withinRadius(Vec2 a, Vec2 b, double radius, double size, Metric metric) {
-    const double dx = torusOffset(a.x, b.x, size);
-    const double dy = torusOffset(a.y, b.y, size);
+bool withinRadius(Vec2 a, Vec2 b, double radius, double size, Metric metric, bool wraps) {
+    const double dx = offset(a.x, b.x, size, wraps);
+    const double dy = offset(a.y, b.y, size, wraps);
     if (metric == Metric::Square) {
         return dx <= radius && dy <= radius;
     }

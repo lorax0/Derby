@@ -16,6 +16,8 @@ namespace derby::cli {
 struct Options {
     Params params;
     bool stepGiven = false;
+    bool warsaw = false;
+    std::optional<double> pull;
     std::size_t fans = 2000;
     double legiaShare = 0.5;
     std::optional<std::string> load;

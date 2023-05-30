@@ -23,7 +23,9 @@ Vec2 wrap(Vec2 point, double size);
 
 double torusOffset(double a, double b, double size);
 
-double distance(Vec2 a, Vec2 b, double size, Metric metric);
-bool withinRadius(Vec2 a, Vec2 b, double radius, double size, Metric metric);
+double distance(Vec2 a, Vec2 b, double size, Metric metric, bool wraps = true);
+bool withinRadius(Vec2 a, Vec2 b, double radius, double size, Metric metric, bool wraps = true);
+
+Vec2 displacement(Vec2 from, Vec2 to, double size, bool wraps = true);
 
 }  // namespace derby

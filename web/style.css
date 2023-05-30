@@ -12,6 +12,7 @@
   --legia: #1f9d4b;
   --polonia: #1d1b19;
   --unhappy: #e0582f;
+  --river: #9cc3d9;
   --radius: 10px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -30,6 +31,8 @@
 }
 
 * { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -111,6 +114,8 @@ body {
 .dot.legia { background: var(--legia); }
 .dot.polonia { background: var(--polonia); outline: 1px solid var(--muted); }
 .dot.unhappy { border: 2px solid var(--unhappy); }
+.dot.river { background: var(--river); border-radius: 2px; }
+.dot.stadium { border: 2px solid var(--muted); }
 
 .panel {
   background: var(--panel);

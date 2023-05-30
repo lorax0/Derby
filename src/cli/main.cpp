@@ -69,7 +69,7 @@ public:
         if (!options_.frames && !gif_) {
             return;
         }
-        const Image image = render(city.fans(), city.params().size, options_.render);
+        const Image image = render(city.fans(), city.params(), options_.render);
         if (gif_) {
             gif_->add(image);
         }
@@ -107,8 +107,13 @@ void printHeader(const City& city, std::uint64_t seed) {
     const Params& p = city.params();
     std::println("Derby: {} fans ({} Legia, {} Polonia) on a {} x {} map, seed {}",
                  city.fans().size(), legia, city.fans().size() - legia, p.size, p.size, seed);
-    std::println("radius {}, step {}, tolerance {}, {} neighbourhood\n", p.radius, p.step,
+    std::println("radius {}, step {}, tolerance {}, {} neighbourhood", p.radius, p.step,
                  percent(p.tolerance), name(p.metric));
+    if (p.terrain.river) {
+        std::println("Warsaw: the Vistula splits the city, stadium pull {}",
+                     percent(p.terrain.pull));
+    }
+    std::println();
     std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", "year", "unhappy", "moved", "segregation",
                  "alone");
 }

@@ -19,7 +19,7 @@ struct Rgb {
     friend bool operator==(Rgb, Rgb) = default;
 };
 
-enum PaletteIndex : std::uint8_t { kBackground = 0, kLegia = 1, kPolonia = 2, kUnused = 3 };
+enum PaletteIndex : std::uint8_t { kBackground = 0, kLegia = 1, kPolonia = 2, kRiver = 3 };
 
 using Palette = std::array<Rgb, 4>;
 
@@ -27,7 +27,7 @@ inline constexpr Palette kDefaultPalette{{
     {0xf4, 0xf0, 0xe6},
     {0x1f, 0x9d, 0x4b},
     {0x1d, 0x1b, 0x19},
-    {0xff, 0xff, 0xff},
+    {0x9c, 0xc3, 0xd9},
 }};
 
 class Image {
@@ -59,6 +59,7 @@ struct RenderOptions {
 inline constexpr int kMaxPixels = 4096;
 inline constexpr int kMaxDotRadius = 64;
 
+Image render(std::span<const Fan> fans, const Params& params, const RenderOptions& options);
 Image render(std::span<const Fan> fans, double mapSize, const RenderOptions& options);
 
 void writePpm(std::ostream& out, const Image& image, const Palette& palette = kDefaultPalette);

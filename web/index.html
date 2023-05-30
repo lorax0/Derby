@@ -21,6 +21,8 @@
       <p class="legend">
         <span><i class="dot legia" aria-hidden="true"></i>Legia</span>
         <span><i class="dot polonia" aria-hidden="true"></i>Polonia</span>
+        <span class="warsaw-only" hidden><i class="dot river" aria-hidden="true"></i>Vistula</span>
+        <span class="warsaw-only" hidden><i class="dot stadium" aria-hidden="true"></i>stadium</span>
         <span id="legend-unhappy"><i class="dot unhappy" aria-hidden="true"></i>wants to move</span>
       </p>
     </section>
@@ -61,14 +63,27 @@
           <input type="range" name="radius" min="2" max="12" step="0.5" value="5">
         </label>
         <div class="row">
+          <label>Map
+            <select name="map">
+              <option value="torus" selected>Open torus</option>
+              <option value="warsaw">Warsaw</option>
+            </select>
+          </label>
+          <label>Seed
+            <input type="number" name="seed" min="0" max="4294967295" step="1" value="1">
+          </label>
+        </div>
+        <label class="warsaw-only" hidden>
+          <span>Stadium pull <output name="pullOut">30%</output></span>
+          <input type="range" name="pull" min="0" max="100" step="5" value="30">
+          <small>How much fans who move head for their club's stadium.</small>
+        </label>
+        <div class="row">
           <label>Shape
             <select name="metric">
               <option value="circle" selected>Circle</option>
               <option value="square">Square</option>
             </select>
-          </label>
-          <label>Seed
-            <input type="number" name="seed" min="0" max="4294967295" step="1" value="1">
           </label>
         </div>
         <label>
@@ -85,7 +100,10 @@
         <summary>How it works</summary>
         <p>Every fan looks at the fans within the neighbourhood radius. If fewer than the tolerance
           support the same club, the fan is unhappy and moves the length of the radius in a random
-          direction. The map wraps around at the edges.</p>
+          direction. The open map wraps around at the edges.</p>
+        <p>On the <strong>Warsaw</strong> map the Vistula splits the city: fans on the other bank are
+          not neighbours, and nobody lives in the river. Fans who move can also head for their
+          club's stadium: Polonia's on Konwiktorska Street and Legia's on Łazienkowska Street.</p>
         <p><strong>Segregation</strong> is the average share of a fan's neighbours who support the
           same club. A random city starts near 50%.</p>
         <p>The simulation is the same C++ code as the

@@ -15,7 +15,8 @@ add_executable(derby_tests
     image_test.cpp
     options_test.cpp
     population_test.cpp
-    rng_test.cpp)
+    rng_test.cpp
+    terrain_test.cpp)
 target_link_libraries(derby_tests PRIVATE derby::core derby_cli_options derby_warnings
     GTest::gtest_main)
 
@@ -35,6 +36,9 @@ set_tests_properties(cli.run PROPERTIES PASS_REGULAR_EXPRESSION "segregation")
 add_test(NAME cli.load COMMAND ${DERBY_CLI} --load ${PROJECT_SOURCE_DIR}/examples/two-streets.txt
     --size 40 --years 3 --seed 1 --quiet)
 set_tests_properties(cli.load PROPERTIES PASS_REGULAR_EXPRESSION "Year 3")
+
+add_test(NAME cli.warsaw COMMAND ${DERBY_CLI} --map warsaw --pull 0.3 --fans 500 --years 5 --seed 2)
+set_tests_properties(cli.warsaw PROPERTIES PASS_REGULAR_EXPRESSION "the Vistula splits the city")
 
 add_test(NAME cli.bad-file COMMAND ${DERBY_CLI} --load ${CMAKE_CURRENT_SOURCE_DIR}/data/bad.txt)
 set_tests_properties(cli.bad-file PROPERTIES WILL_FAIL ON)

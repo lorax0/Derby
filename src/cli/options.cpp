@@ -17,7 +17,9 @@ City:
   --fans N         number of fans in a random city (default 2000)
   --legia SHARE    share of Legia fans, 0 to 1 (default 0.5)
   --load FILE      read the fans from FILE instead, one "x y club" per line
-  --size S         side of the square map; it wraps around at the edges (default 100)
+  --size S         side of the square map (default 100)
+  --map M          torus: an empty map that wraps around at the edges (default)
+                   warsaw: a map with edges, the Vistula and both clubs' stadiums
   --seed N         random seed (default: picked from the clock and printed)
 
 Model:
@@ -26,6 +28,8 @@ Model:
   --tolerance T    smallest share of fellow fans nearby that keeps a fan in place,
                    0 to 1 (default 0.5)
   --metric M       neighbourhood shape: circle or square (default circle)
+  --pull P         with --map warsaw, how much moving fans head for their club's
+                   stadium instead of a random direction, 0 to 1 (default 0)
   --years Y        stop after Y years (default 100); stops earlier once nobody moves
 
 Output:
@@ -129,6 +133,17 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
                 result = std::unexpected(
                     std::format("--metric must be circle or square, got \"{}\"", value));
             }
+        } else if (option == "--map") {
+            if (value == "torus" || value == "warsaw") {
+                options.warsaw = value == "warsaw";
+            } else {
+                result = std::unexpected(
+                    std::format("--map must be torus or warsaw, got \"{}\"", value));
+            }
+        } else if (option == "--pull") {
+            double pull = 0.0;
+            assign(pull, parseInRange(option, value, 0.0, 1.0));
+            options.pull = pull;
         } else if (option == "--years") {
             assign(options.years, parseInRange(option, value, 0, 1'000'000));
         } else if (option == "--gif") {
@@ -152,6 +167,13 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
     }
     if (!options.stepGiven) {
         options.params.step = options.params.radius;
+    }
+    if (options.warsaw) {
+        options.params.wraps = false;
+        options.params.terrain = warsaw(options.params.size);
+        options.params.terrain.pull = options.pull.value_or(0.0);
+    } else if (options.pull) {
+        return std::unexpected(std::string("--pull needs --map warsaw, the torus has no stadiums"));
     }
     if (auto error = options.params.validate()) {
         return std::unexpected(*error);

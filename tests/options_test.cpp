@@ -65,6 +65,16 @@ TEST(Options, StepFollowsTheRadiusUnlessGiven) {
     EXPECT_DOUBLE_EQ(parse({"--step", "0"})->params.step, 0.0);
 }
 
+TEST(Options, WarsawMap) {
+    const auto options = parse({"--map", "warsaw", "--pull", "0.4", "--size", "60"});
+    ASSERT_TRUE(options) << options.error();
+    EXPECT_FALSE(options->params.wraps);
+    ASSERT_TRUE(options->params.terrain.river);
+    EXPECT_DOUBLE_EQ(options->params.terrain.pull, 0.4);
+    EXPECT_EQ(options->params.terrain.validate(60.0, false), std::nullopt);
+    EXPECT_TRUE(parse({"--map", "torus"})->params.wraps);
+}
+
 TEST(Options, HelpAndVersion) {
     EXPECT_TRUE(parse({"--help"})->help);
     EXPECT_TRUE(parse({"-h"})->help);
@@ -108,7 +118,10 @@ INSTANTIATE_TEST_SUITE_P(
         BadArguments{{"--years", "-1"}, "--years must be between 0 and 1000000"},
         BadArguments{{"--pixels", "8"}, "--pixels must be between 16 and 4096"},
         BadArguments{{"--dot", "100"}, "--dot must be between 0 and 64"},
-        BadArguments{{"--seed", "1.5"}, "--seed needs a whole number, got \"1.5\""}));
+        BadArguments{{"--seed", "1.5"}, "--seed needs a whole number, got \"1.5\""},
+        BadArguments{{"--map", "krakow"}, "--map must be torus or warsaw, got \"krakow\""},
+        BadArguments{{"--pull", "0.5"}, "--pull needs --map warsaw, the torus has no stadiums"},
+        BadArguments{{"--map", "warsaw", "--pull", "2"}, "--pull must be between 0 and 1"}));
 
 }  // namespace
 }  // namespace derby::cli

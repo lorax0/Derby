@@ -14,8 +14,13 @@ target_link_options(derby_web PRIVATE
     -sFILESYSTEM=0)
 
 set(DERBY_SITE_FILES index.html style.css app.js chart.js favicon.svg)
+set(DERBY_SITE_OUTPUTS)
 foreach(file IN LISTS DERBY_SITE_FILES)
-    add_custom_command(TARGET derby_web POST_BUILD
+    add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/site/${file}
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${PROJECT_SOURCE_DIR}/web/${file} ${CMAKE_BINARY_DIR}/site/${file})
+            ${PROJECT_SOURCE_DIR}/web/${file} ${CMAKE_BINARY_DIR}/site/${file}
+        DEPENDS ${PROJECT_SOURCE_DIR}/web/${file})
+    list(APPEND DERBY_SITE_OUTPUTS ${CMAKE_BINARY_DIR}/site/${file})
 endforeach()
+add_custom_target(derby_site ALL DEPENDS ${DERBY_SITE_OUTPUTS})

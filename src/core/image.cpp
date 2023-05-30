@@ -18,6 +18,12 @@ Image::Image(int width, int height)
 }
 
 Image render(std::span<const Fan> fans, double mapSize, const RenderOptions& options) {
+    Params params;
+    params.size = mapSize;
+    return render(fans, params, options);
+}
+
+Image render(std::span<const Fan> fans, const Params& params, const RenderOptions& options) {
     if (options.pixels < 1 || options.pixels > kMaxPixels) {
         throw std::invalid_argument(
             std::format("image size must be between 1 and {}, got {}", kMaxPixels, options.pixels));
@@ -28,22 +34,55 @@ Image render(std::span<const Fan> fans, double mapSize, const RenderOptions& opt
     }
     const int n = options.pixels;
     const int r = std::min(options.dotRadius, (n - 1) / 2);
-    const double scale = static_cast<double>(n) / mapSize;
-    const int reach = (r * r) + r;
-
+    const double scale = static_cast<double>(n) / params.size;
     Image image(n, n);
-    for (const Fan& fan : fans) {
-        const int cx = std::clamp(static_cast<int>(fan.position.x * scale), 0, n - 1);
-        const int cy = std::clamp(static_cast<int>(fan.position.y * scale), 0, n - 1);
-        const std::uint8_t colour = fan.club == Club::Legia ? kLegia : kPolonia;
-        for (int dy = -r; dy <= r; ++dy) {
-            for (int dx = -r; dx <= r; ++dx) {
-                if ((dx * dx) + (dy * dy) > reach) {
+
+    const auto disc = [&](int cx, int cy, int outer, int inner, std::uint8_t colour) {
+        const int reach = (outer * outer) + outer;
+        const int hole = inner > 0 ? (inner * inner) - inner : -1;
+        for (int dy = -outer; dy <= outer; ++dy) {
+            for (int dx = -outer; dx <= outer; ++dx) {
+                const int d = (dx * dx) + (dy * dy);
+                if (d > reach || d <= hole) {
                     continue;
                 }
-                image.set((cx + dx + n) % n, (cy + dy + n) % n, colour);
+                int x = cx + dx;
+                int y = cy + dy;
+                if (params.wraps) {
+                    x = (x + n) % n;
+                    y = (y + n) % n;
+                } else if (x < 0 || x >= n || y < 0 || y >= n) {
+                    continue;
+                }
+                image.set(x, y, colour);
             }
         }
+    };
+    const auto pixel = [&](double coordinate) {
+        return std::clamp(static_cast<int>(coordinate * scale), 0, n - 1);
+    };
+
+    if (const auto& river = params.terrain.river) {
+        for (int y = 0; y < n; ++y) {
+            const Vec2 centre{river->centreAt((y + 0.5) / scale), (y + 0.5) / scale};
+            for (int x = 0; x < n; ++x) {
+                if (std::abs(((x + 0.5) / scale) - centre.x) < river->halfWidth) {
+                    image.set(x, y, kRiver);
+                }
+            }
+        }
+    }
+    for (const Fan& fan : fans) {
+        disc(pixel(fan.position.x), pixel(fan.position.y), r, 0,
+             fan.club == Club::Legia ? kLegia : kPolonia);
+    }
+    const int ring = std::max(5, 3 * r);
+    for (const Stadium& stadium : params.terrain.stadiums) {
+        const int cx = pixel(stadium.position.x);
+        const int cy = pixel(stadium.position.y);
+        disc(cx, cy, ring + 2, 0, kBackground);
+        disc(cx, cy, ring, ring - 2, stadium.club == Club::Legia ? kLegia : kPolonia);
+        disc(cx, cy, std::max(1, ring / 3), 0, stadium.club == Club::Legia ? kLegia : kPolonia);
     }
     return image;
 }
