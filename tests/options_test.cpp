@@ -75,6 +75,20 @@ TEST(Options, WarsawMap) {
     EXPECT_TRUE(parse({"--map", "torus"})->params.wraps);
 }
 
+TEST(Options, Lattice) {
+    const auto options = parse({"--model", "lattice", "--width", "40", "--vacancy", "0.3",
+                                "--radius", "2", "--legia", "0.4", "--tolerance", "0.6"});
+    ASSERT_TRUE(options) << options.error();
+    ASSERT_TRUE(options->lattice);
+    EXPECT_EQ(options->lattice->width, 40);
+    EXPECT_DOUBLE_EQ(options->lattice->vacancy, 0.3);
+    EXPECT_EQ(options->lattice->radius, 2);
+    EXPECT_DOUBLE_EQ(options->lattice->legiaShare, 0.4);
+    EXPECT_DOUBLE_EQ(options->lattice->tolerance, 0.6);
+    EXPECT_EQ(parse({"--model", "lattice"})->lattice->radius, 1);
+    EXPECT_FALSE(parse({"--model", "continuous"})->lattice);
+}
+
 TEST(Options, HelpAndVersion) {
     EXPECT_TRUE(parse({"--help"})->help);
     EXPECT_TRUE(parse({"-h"})->help);
@@ -121,7 +135,17 @@ INSTANTIATE_TEST_SUITE_P(
         BadArguments{{"--seed", "1.5"}, "--seed needs a whole number, got \"1.5\""},
         BadArguments{{"--map", "krakow"}, "--map must be torus or warsaw, got \"krakow\""},
         BadArguments{{"--pull", "0.5"}, "--pull needs --map warsaw, the torus has no stadiums"},
-        BadArguments{{"--map", "warsaw", "--pull", "2"}, "--pull must be between 0 and 1"}));
+        BadArguments{{"--map", "warsaw", "--pull", "2"}, "--pull must be between 0 and 1"},
+        BadArguments{{"--model", "hexes"}, "--model must be continuous or lattice, got \"hexes\""},
+        BadArguments{{"--model", "lattice", "--fans", "10"},
+                     "--fans does not apply to the lattice model"},
+        BadArguments{{"--map", "warsaw", "--model", "lattice"},
+                     "--map does not apply to the lattice model"},
+        BadArguments{{"--model", "lattice", "--radius", "1.5"},
+                     "--radius must be a whole number of cells on the lattice, got 1.5"},
+        BadArguments{{"--model", "lattice", "--width", "5", "--radius", "3"},
+                     "radius must be between 1 and 2, got 3"},
+        BadArguments{{"--vacancy", "1"}, "--vacancy must be between 0 and 0.99"}));
 
 }  // namespace
 }  // namespace derby::cli

@@ -6,11 +6,22 @@
 #include <vector>
 
 #include "derby/city.hpp"
+#include "derby/lattice.hpp"
 
 namespace {
 
 using emscripten::val;
 using namespace derby;
+
+val statsToJs(const Stats& stats, int year) {
+    val result = val::object();
+    result.set("year", year);
+    result.set("fans", static_cast<double>(stats.fans));
+    result.set("unhappy", static_cast<double>(stats.unhappy));
+    result.set("alone", static_cast<double>(stats.alone));
+    result.set("segregation", stats.segregation);
+    return result;
+}
 
 class WebCity {
 public:
@@ -57,15 +68,7 @@ public:
         return result;
     }
 
-    val stats() const {
-        val result = val::object();
-        result.set("year", city_.year());
-        result.set("fans", static_cast<double>(stats_.fans));
-        result.set("unhappy", static_cast<double>(stats_.unhappy));
-        result.set("alone", static_cast<double>(stats_.alone));
-        result.set("segregation", stats_.segregation);
-        return result;
-    }
+    val stats() const { return statsToJs(stats_, city_.year()); }
 
     val fans() const { return val(emscripten::typed_memory_view(packed_.size(), packed_.data())); }
 
@@ -104,6 +107,56 @@ private:
     std::vector<float> packed_;
 };
 
+class WebLattice {
+public:
+    WebLattice(int width, double vacancy, double legiaShare, int radius, double tolerance,
+               double seed)
+        : lattice_(makeParams(width, vacancy, legiaShare, radius, tolerance),
+                   static_cast<std::uint64_t>(seed)) {
+        refresh();
+    }
+
+    int step() {
+        const auto moved = static_cast<int>(lattice_.step(survey_));
+        refresh();
+        return moved;
+    }
+
+    int width() const { return lattice_.params().width; }
+    val stats() const { return statsToJs(stats_, lattice_.year()); }
+    val cells() const { return val(emscripten::typed_memory_view(packed_.size(), packed_.data())); }
+
+private:
+    static LatticeParams makeParams(int width, double vacancy, double legiaShare, int radius,
+                                    double tolerance) {
+        LatticeParams params;
+        params.width = width;
+        params.vacancy = vacancy;
+        params.legiaShare = legiaShare;
+        params.radius = radius;
+        params.tolerance = tolerance;
+        return params;
+    }
+
+    void refresh() {
+        survey_ = lattice_.survey();
+        stats_ = lattice_.stats(survey_);
+        const auto cells = lattice_.cells();
+        packed_.resize(cells.size());
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            const auto value = static_cast<std::uint8_t>(cells[i]);
+            const bool unhappy =
+                cells[i] != Cell::Empty && isUnhappy(survey_[i], lattice_.params().tolerance);
+            packed_[i] = static_cast<std::uint8_t>(value | (unhappy ? 4U : 0U));
+        }
+    }
+
+    Lattice lattice_;
+    std::vector<Neighbourhood> survey_;
+    Stats stats_;
+    std::vector<std::uint8_t> packed_;
+};
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(derby) {
@@ -115,4 +168,10 @@ EMSCRIPTEN_BINDINGS(derby) {
         .function("terrain", &WebCity::terrain)
         .function("stats", &WebCity::stats)
         .function("fans", &WebCity::fans);
+    emscripten::class_<WebLattice>("Lattice")
+        .constructor<int, double, double, int, double, double>()
+        .function("step", &WebLattice::step)
+        .function("width", &WebLattice::width)
+        .function("stats", &WebLattice::stats)
+        .function("cells", &WebLattice::cells);
 }

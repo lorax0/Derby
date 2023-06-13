@@ -1,10 +1,12 @@
 #include "options.hpp"
 
 #include <charconv>
+#include <cmath>
 #include <format>
 #include <limits>
 #include <system_error>
 #include <type_traits>
+#include <vector>
 
 namespace derby::cli {
 
@@ -12,6 +14,10 @@ const std::string_view kUsage = R"(Usage: derby [options]
 
 Schelling's segregation model in Warsaw: Legia and Polonia fans move around the city until
 enough of their neighbours support the same club.
+
+Model:
+  --model M        continuous: fans anywhere on the map (default)
+                   lattice: Schelling's original grid of cells, some of them empty
 
 City:
   --fans N         number of fans in a random city (default 2000)
@@ -22,7 +28,7 @@ City:
                    warsaw: a map with edges, the Vistula and both clubs' stadiums
   --seed N         random seed (default: picked from the clock and printed)
 
-Model:
+Behaviour:
   --radius R       how far a fan looks around (default 5)
   --step D         how far an unhappy fan moves in a year (default: the radius)
   --tolerance T    smallest share of fellow fans nearby that keeps a fan in place,
@@ -31,6 +37,11 @@ Model:
   --pull P         with --map warsaw, how much moving fans head for their club's
                    stadium instead of a random direction, 0 to 1 (default 0)
   --years Y        stop after Y years (default 100); stops earlier once nobody moves
+
+Lattice (with --model lattice; --legia, --tolerance, --seed and --years work too):
+  --width N        cells per side; the lattice wraps around (default 60)
+  --vacancy V      share of empty cells, 0 to 1 (default 0.1)
+  --radius R       neighbours within R cells in every direction (default 1)
 
 Output:
   --gif FILE       animated GIF of the run
@@ -77,6 +88,10 @@ std::expected<T, std::string> parseInRange(std::string_view option, std::string_
 
 std::expected<Options, std::string> parseOptions(std::span<const std::string_view> args) {
     Options options;
+    bool lattice = false;
+    LatticeParams latticeParams;
+    std::vector<std::string_view> continuousOnly;
+    bool radiusGiven = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string_view option = args[i];
         if (option == "--help" || option == "-h") {
@@ -107,7 +122,22 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
             }
         };
 
-        if (option == "--fans") {
+        if (option == "--fans" || option == "--load" || option == "--size" || option == "--step" ||
+            option == "--metric" || option == "--map" || option == "--pull" || option == "--save") {
+            continuousOnly.push_back(option);
+        }
+        if (option == "--model") {
+            if (value == "continuous" || value == "lattice") {
+                lattice = value == "lattice";
+            } else {
+                result = std::unexpected(
+                    std::format("--model must be continuous or lattice, got \"{}\"", value));
+            }
+        } else if (option == "--width") {
+            assign(latticeParams.width, parseInRange(option, value, 3, 2000));
+        } else if (option == "--vacancy") {
+            assign(latticeParams.vacancy, parseInRange(option, value, 0.0, 0.99));
+        } else if (option == "--fans") {
             assign(options.fans, parseInRange<std::size_t>(option, value, 0, kMaxFans));
         } else if (option == "--legia") {
             assign(options.legiaShare, parseInRange(option, value, 0.0, 1.0));
@@ -121,6 +151,7 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
             options.seed = seed;
         } else if (option == "--radius") {
             assign(options.params.radius, parseValue<double>(option, value));
+            radiusGiven = true;
         } else if (option == "--step") {
             assign(options.params.step, parseValue<double>(option, value));
             options.stepGiven = true;
@@ -164,6 +195,27 @@ std::expected<Options, std::string> parseOptions(std::span<const std::string_vie
         if (!result) {
             return std::unexpected(result.error());
         }
+    }
+    if (lattice) {
+        if (!continuousOnly.empty()) {
+            return std::unexpected(
+                std::format("{} does not apply to the lattice model", continuousOnly.front()));
+        }
+        if (radiusGiven) {
+            const double radius = options.params.radius;
+            if (radius != std::floor(radius) || radius < 1.0 || radius > 1000.0) {
+                return std::unexpected(std::format(
+                    "--radius must be a whole number of cells on the lattice, got {}", radius));
+            }
+            latticeParams.radius = static_cast<int>(radius);
+        }
+        latticeParams.legiaShare = options.legiaShare;
+        latticeParams.tolerance = options.params.tolerance;
+        if (auto error = latticeParams.validate()) {
+            return std::unexpected(*error);
+        }
+        options.lattice = latticeParams;
+        return options;
     }
     if (!options.stepGiven) {
         options.params.step = options.params.radius;

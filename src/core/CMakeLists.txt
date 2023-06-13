@@ -2,6 +2,7 @@ add_library(derby_core
     city.cpp
     geometry.cpp
     image.cpp
+    lattice.cpp
     population.cpp
     rng.cpp
     terrain.cpp)

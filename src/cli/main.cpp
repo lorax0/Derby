@@ -15,6 +15,7 @@
 
 #include "derby/city.hpp"
 #include "derby/image.hpp"
+#include "derby/lattice.hpp"
 #include "derby/population.hpp"
 #include "options.hpp"
 
@@ -48,6 +49,22 @@ City makeCity(const cli::Options& options, std::uint64_t seed) {
     return {options.params, std::move(*fans), seed};
 }
 
+Stats statsOf(const City& city, std::span<const Neighbourhood> survey) {
+    return City::stats(survey, city.params().tolerance);
+}
+
+Stats statsOf(const Lattice& lattice, std::span<const Neighbourhood> survey) {
+    return lattice.stats(survey);
+}
+
+Image imageOf(const City& city, const RenderOptions& options) {
+    return render(city.fans(), city.params(), options);
+}
+
+Image imageOf(const Lattice& lattice, const RenderOptions& options) {
+    return render(lattice, options);
+}
+
 class Recorder {
 public:
     explicit Recorder(const cli::Options& options) : options_(options) {
@@ -65,17 +82,18 @@ public:
         }
     }
 
-    void record(const City& city) {
+    template <typename Model>
+    void record(const Model& model) {
         if (!options_.frames && !gif_) {
             return;
         }
-        const Image image = render(city.fans(), city.params(), options_.render);
+        const Image image = imageOf(model, options_.render);
         if (gif_) {
             gif_->add(image);
         }
         if (options_.frames) {
             const auto path = std::filesystem::path(*options_.frames) /
-                              std::format("year-{:03}.ppm", city.year());
+                              std::format("year-{:03}.ppm", model.year());
             std::ofstream out(path, std::ios::binary);
             writePpm(out, image);
             if (!out) {
@@ -113,40 +131,54 @@ void printHeader(const City& city, std::uint64_t seed) {
         std::println("Warsaw: the Vistula splits the city, stadium pull {}",
                      percent(p.terrain.pull));
     }
+}
+
+void printHeader(const Lattice& lattice, std::uint64_t seed) {
+    std::size_t legia = 0;
+    std::size_t polonia = 0;
+    for (const Cell cell : lattice.cells()) {
+        legia += cell == Cell::Legia ? 1 : 0;
+        polonia += cell == Cell::Polonia ? 1 : 0;
+    }
+    const LatticeParams& p = lattice.params();
+    std::println("Derby lattice: {} x {} cells, {} Legia and {} Polonia fans, {} empty, seed {}",
+                 p.width, p.width, legia, polonia, percent(p.vacancy), seed);
+    std::println("radius {} {}, tolerance {}", p.radius, p.radius == 1 ? "cell" : "cells",
+                 percent(p.tolerance));
+}
+
+void printTableHeader() {
     std::println();
     std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", "year", "unhappy", "moved", "segregation",
                  "alone");
 }
 
-int run(const cli::Options& options) {
-    const std::uint64_t seed = options.seed.value_or(
-        static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count()));
-    City city = makeCity(options, seed);
+template <typename Model>
+Stats simulate(Model& model, const cli::Options& options) {
     Recorder recorder(options);
-
     if (!options.quiet) {
-        printHeader(city, seed);
+        printTableHeader();
     }
     std::optional<double> startSegregation;
     std::optional<std::size_t> moved;
     Stats stats;
     while (true) {
-        const std::vector<Neighbourhood> survey = city.survey();
-        stats = City::stats(survey, city.params().tolerance);
+        const std::vector<Neighbourhood> survey = model.survey();
+        stats = statsOf(model, survey);
         startSegregation = startSegregation.value_or(stats.segregation);
-        recorder.record(city);
+        recorder.record(model);
         if (!options.quiet) {
             const double unhappy = stats.fans == 0 ? 0.0
                                                    : static_cast<double>(stats.unhappy) /
                                                          static_cast<double>(stats.fans);
-            std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", city.year(), percent(unhappy),
+            std::println("{:>5}  {:>8}  {:>6}  {:>11}  {:>6}", model.year(), percent(unhappy),
                          moved ? std::to_string(*moved) : "-", percent(stats.segregation),
                          stats.alone);
         }
-        if (stats.unhappy == 0 || city.year() >= options.years) {
+        if (stats.unhappy == 0 || model.year() >= options.years) {
             break;
         }
-        moved = city.step(survey);
+        moved = model.step(survey);
     }
     recorder.finish();
 
@@ -154,14 +186,33 @@ int run(const cli::Options& options) {
         std::println();
     }
     if (stats.unhappy == 0) {
-        std::println("Year {}: everybody is happy, nobody moves any more.", city.year());
+        std::println("Year {}: everybody is happy, nobody moves any more.", model.year());
     } else {
-        std::println("Year {}: {} of {} fans still want to move.", city.year(), stats.unhappy,
+        std::println("Year {}: {} of {} fans still want to move.", model.year(), stats.unhappy,
                      stats.fans);
     }
     std::println("Segregation: {} at the start, {} now.", percent(*startSegregation),
                  percent(stats.segregation));
+    return stats;
+}
 
+int run(const cli::Options& options) {
+    const std::uint64_t seed = options.seed.value_or(
+        static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count()));
+    if (options.lattice) {
+        Lattice lattice(*options.lattice, seed);
+        if (!options.quiet) {
+            printHeader(lattice, seed);
+        }
+        simulate(lattice, options);
+        return 0;
+    }
+
+    City city = makeCity(options, seed);
+    if (!options.quiet) {
+        printHeader(city, seed);
+    }
+    simulate(city, options);
     if (options.save) {
         std::ofstream out(*options.save, std::ios::binary);
         out << "# derby population, year " << city.year() << ", seed " << seed << '\n'

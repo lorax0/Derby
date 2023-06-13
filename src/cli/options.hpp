@@ -10,6 +10,7 @@
 
 #include "derby/city.hpp"
 #include "derby/image.hpp"
+#include "derby/lattice.hpp"
 
 namespace derby::cli {
 
@@ -18,6 +19,7 @@ struct Options {
     bool stepGiven = false;
     bool warsaw = false;
     std::optional<double> pull;
+    std::optional<LatticeParams> lattice;
     std::size_t fans = 2000;
     double legiaShare = 0.5;
     std::optional<std::string> load;

@@ -13,6 +13,7 @@ add_executable(derby_tests
     city_test.cpp
     geometry_test.cpp
     image_test.cpp
+    lattice_test.cpp
     options_test.cpp
     population_test.cpp
     rng_test.cpp
@@ -39,6 +40,9 @@ set_tests_properties(cli.load PROPERTIES PASS_REGULAR_EXPRESSION "Year 3")
 
 add_test(NAME cli.warsaw COMMAND ${DERBY_CLI} --map warsaw --pull 0.3 --fans 500 --years 5 --seed 2)
 set_tests_properties(cli.warsaw PROPERTIES PASS_REGULAR_EXPRESSION "the Vistula splits the city")
+
+add_test(NAME cli.lattice COMMAND ${DERBY_CLI} --model lattice --width 30 --years 5 --seed 2)
+set_tests_properties(cli.lattice PROPERTIES PASS_REGULAR_EXPRESSION "Derby lattice: 30 x 30 cells")
 
 add_test(NAME cli.bad-file COMMAND ${DERBY_CLI} --load ${CMAKE_CURRENT_SOURCE_DIR}/data/bad.txt)
 set_tests_properties(cli.bad-file PROPERTIES WILL_FAIL ON)

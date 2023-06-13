@@ -87,6 +87,25 @@ Image render(std::span<const Fan> fans, const Params& params, const RenderOption
     return image;
 }
 
+Image render(const Lattice& lattice, const RenderOptions& options) {
+    if (options.pixels < 1 || options.pixels > kMaxPixels) {
+        throw std::invalid_argument(
+            std::format("image size must be between 1 and {}, got {}", kMaxPixels, options.pixels));
+    }
+    const int n = options.pixels;
+    const int w = lattice.params().width;
+    Image image(n, n);
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            const Cell cell = lattice.at(x * w / n, y * w / n);
+            if (cell != Cell::Empty) {
+                image.set(x, y, cell == Cell::Legia ? kLegia : kPolonia);
+            }
+        }
+    }
+    return image;
+}
+
 void writePpm(std::ostream& out, const Image& image, const Palette& palette) {
     out << "P6\n" << image.width() << ' ' << image.height() << "\n255\n";
     std::vector<char> bytes;

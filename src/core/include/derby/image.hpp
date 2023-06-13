@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "derby/city.hpp"
+#include "derby/lattice.hpp"
 
 namespace derby {
 
@@ -61,6 +62,7 @@ inline constexpr int kMaxDotRadius = 64;
 
 Image render(std::span<const Fan> fans, const Params& params, const RenderOptions& options);
 Image render(std::span<const Fan> fans, double mapSize, const RenderOptions& options);
+Image render(const Lattice& lattice, const RenderOptions& options);
 
 void writePpm(std::ostream& out, const Image& image, const Palette& palette = kDefaultPalette);
 

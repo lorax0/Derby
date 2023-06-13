@@ -45,40 +45,41 @@
       <button id="copy-link" type="button" class="link">Copy a link to this city</button>
 
       <form id="setup" class="setup" autocomplete="off">
-        <label>
-          <span>Tolerance <output name="toleranceOut">50%</output></span>
-          <input type="range" name="tolerance" min="0" max="100" step="5" value="50">
-          <small>The smallest share of fellow fans nearby that keeps a fan where they live.</small>
-        </label>
-        <label>
-          <span>Fans <output name="fansOut">2000</output></span>
-          <input type="range" name="fans" min="200" max="6000" step="100" value="2000">
-        </label>
-        <label>
-          <span>Legia fans <output name="legiaOut">50%</output></span>
-          <input type="range" name="legia" min="10" max="90" step="5" value="50">
-        </label>
-        <label>
-          <span>Neighbourhood radius <output name="radiusOut">5</output></span>
-          <input type="range" name="radius" min="2" max="12" step="0.5" value="5">
-        </label>
         <div class="row">
-          <label>Map
-            <select name="map">
-              <option value="torus" selected>Open torus</option>
-              <option value="warsaw">Warsaw</option>
+          <label>Model
+            <select name="model">
+              <option value="continuous" selected>Continuous</option>
+              <option value="lattice">Lattice</option>
             </select>
           </label>
           <label>Seed
             <input type="number" name="seed" min="0" max="4294967295" step="1" value="1">
           </label>
         </div>
-        <label class="warsaw-only" hidden>
-          <span>Stadium pull <output name="pullOut">30%</output></span>
-          <input type="range" name="pull" min="0" max="100" step="5" value="30">
-          <small>How much fans who move head for their club's stadium.</small>
+        <label>
+          <span>Tolerance <output name="toleranceOut">50%</output></span>
+          <input type="range" name="tolerance" min="0" max="100" step="5" value="50">
+          <small>The smallest share of fellow fans nearby that keeps a fan where they live.</small>
         </label>
-        <div class="row">
+        <label>
+          <span>Legia fans <output name="legiaOut">50%</output></span>
+          <input type="range" name="legia" min="10" max="90" step="5" value="50">
+        </label>
+        <label class="continuous-only">
+          <span>Fans <output name="fansOut">2000</output></span>
+          <input type="range" name="fans" min="200" max="6000" step="100" value="2000">
+        </label>
+        <label class="continuous-only">
+          <span>Neighbourhood radius <output name="radiusOut">5</output></span>
+          <input type="range" name="radius" min="2" max="12" step="0.5" value="5">
+        </label>
+        <div class="row continuous-only">
+          <label>Map
+            <select name="map">
+              <option value="torus" selected>Open torus</option>
+              <option value="warsaw">Warsaw</option>
+            </select>
+          </label>
           <label>Shape
             <select name="metric">
               <option value="circle" selected>Circle</option>
@@ -86,6 +87,20 @@
             </select>
           </label>
         </div>
+        <label class="warsaw-only" hidden>
+          <span>Stadium pull <output name="pullOut">30%</output></span>
+          <input type="range" name="pull" min="0" max="100" step="5" value="30">
+          <small>How much fans who move head for their club's stadium.</small>
+        </label>
+        <label class="lattice-only" hidden>
+          <span>Empty cells <output name="vacancyOut">10%</output></span>
+          <input type="range" name="vacancy" min="2" max="50" step="1" value="10">
+        </label>
+        <label class="lattice-only" hidden>
+          <span>Cells around <output name="cellRadiusOut">1</output></span>
+          <input type="range" name="cellRadius" min="1" max="3" step="1" value="1">
+          <small>1 is the eight cells around a fan, 2 the 24 cells two steps away.</small>
+        </label>
         <label>
           <span>Speed <output name="speedOut">8 years/s</output></span>
           <input type="range" name="speed" min="1" max="30" step="1" value="8">
@@ -104,6 +119,8 @@
         <p>On the <strong>Warsaw</strong> map the Vistula splits the city: fans on the other bank are
           not neighbours, and nobody lives in the river. Fans who move can also head for their
           club's stadium: Polonia's on Konwiktorska Street and Legia's on Łazienkowska Street.</p>
+        <p>The <strong>lattice</strong> is Schelling's original setup: a grid of cells, some of them
+          empty. An unhappy fan moves to a random empty cell where they would be happy.</p>
         <p><strong>Segregation</strong> is the average share of a fan's neighbours who support the
           same club. A random city starts near 50%.</p>
         <p>The simulation is the same C++ code as the

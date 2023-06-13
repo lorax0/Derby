@@ -92,6 +92,17 @@ test("the Warsaw map shows the river and the pull setting", async ({ page }) => 
   await expect(status(page)).toContainText("everybody is happy", { timeout: 30_000 });
 });
 
+test("the lattice model matches the command line version too", async ({ page }) => {
+  await page.selectOption("select[name=model]", "lattice");
+  await expect(page.locator("input[name=fans]")).toBeHidden();
+  await expect(page.locator("input[name=vacancy]")).toBeVisible();
+  await expect(page).toHaveURL(/model=lattice/);
+  for (let i = 0; i < 5; i++) await page.click("#step");
+  await expect(year(page)).toHaveText("5");
+  await expect(unhappy(page)).toHaveText("13");
+  await expect(segregation(page)).toHaveText("86.1%");
+});
+
 test("new city resets the year", async ({ page }) => {
   await page.click("#step");
   await expect(year(page)).toHaveText("1");
