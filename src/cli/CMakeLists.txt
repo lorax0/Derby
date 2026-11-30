@@ -8,3 +8,7 @@ target_compile_definitions(derby PRIVATE DERBY_VERSION="${PROJECT_VERSION}")
 
 include(GNUInstallDirs)
 install(TARGETS derby RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+if(MINGW)
+    target_link_libraries(derby PRIVATE stdc++exp)
+endif()
